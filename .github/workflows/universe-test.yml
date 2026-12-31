@@ -1,45 +1,26 @@
 
-from universe import get_universe
+name: GTI PRO V8 Universe Test
 
+on:
+  workflow_dispatch:
 
-def main():
-    print("=" * 50)
-    print("GTI PRO V8 - COMPLETE UNIVERSE TEST")
-    print("=" * 50)
+jobs:
+  universe-test:
+    runs-on: ubuntu-latest
 
-    universe = get_universe()
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-    cash = universe["cash"]
-    futures = universe["fo"]
-    options = universe["options"]
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
 
-    print("\nCASH EQUITY")
-    print("Total stocks:", len(cash))
-    print(cash.head(5).to_string(index=False))
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pandas requests
 
-    print("\nF&O FUTURES")
-    print("Total contracts:", len(futures))
-    print(futures.head(5).to_string(index=False))
-
-    print("\nF&O OPTIONS")
-    print("Total contracts:", len(options))
-    print(options.head(10).to_string(index=False))
-
-    print("\nOPTIONS CE / PE SUMMARY")
-
-    if len(options) > 0:
-        print(options["option_type"].value_counts().to_string())
-    else:
-        print("No Options contracts found")
-
-    print("\nTEST RESULT")
-
-    if len(cash) > 0 and len(futures) > 0 and len(options) > 0:
-        print("SUCCESS: Cash, Futures and Options data received")
-    else:
-        print("FAILED: One or more instrument lists are empty")
-        raise SystemExit(1)
-
-
-if __name__ == "__main__":
-    main()
+      - name: Run Universe Test
+        run: python test_universe.py
