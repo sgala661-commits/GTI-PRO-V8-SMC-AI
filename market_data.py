@@ -1,6 +1,7 @@
 
 import os
 import re
+import base64
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from urllib.parse import urlparse, parse_qs
@@ -11,6 +12,9 @@ from SmartApi import SmartConnect
 
 
 IST = ZoneInfo("Asia/Kolkata")
+
+# Angel One connection timeout: 25 seconds
+ANGEL_TIMEOUT = 25
 
 VALID_INTERVALS = {
     "ONE_MINUTE",
@@ -30,7 +34,6 @@ def get_clean_totp_secret(raw_secret):
 
     secret = raw_secret.strip()
 
-    # Extract secret from an Authenticator URI
     if secret.lower().startswith("otpauth://"):
         parsed = urlparse(secret)
         params = parse_qs(parsed.query)
@@ -43,10 +46,7 @@ def get_clean_totp_secret(raw_secret):
 
         secret = values[0]
 
-    # Normalize spaces and hyphens
     secret = re.sub(r"[\s-]", "", secret).upper()
-
-    # Remove optional Base32 padding for normalization
     secret = secret.rstrip("=")
 
     if not secret:
@@ -54,14 +54,10 @@ def get_clean_totp_secret(raw_secret):
 
     if not re.fullmatch(r"[A-Z2-7]+", secret):
         raise ValueError(
-            "TOTP secret has invalid characters. "
-            "Use the original Base32 Secret Key."
+            "TOTP secret has invalid Base32 characters"
         )
 
-    # Validate Base32 decoding without displaying the secret
     try:
-        import base64
-
         padded = secret + "=" * ((8 - len(secret) % 8) % 8)
         base64.b32decode(padded, casefold=True)
 
@@ -86,15 +82,27 @@ def create_client():
 
     secret = get_clean_totp_secret(raw_secret)
 
-    client = SmartConnect(api_key=api_key)
+    # Increased timeout from default 7 seconds to 25 seconds
+    client = SmartConnect(
+        api_key=api_key,
+        timeout=ANGEL_TIMEOUT
+    )
 
     totp = pyotp.TOTP(secret).now()
 
-    session = client.generateSession(
-        client_code,
-        password,
-        totp
-    )
+    try:
+        session = client.generateSession(
+            client_code,
+            password,
+            totp
+        )
+
+    except Exception as exc:
+        raise RuntimeError(
+            "Angel One login request failed. "
+            "Check network connection and try again. "
+            f"Error type: {type(exc).__name__}"
+        ) from None
 
     if not isinstance(session, dict) or not session.get("status"):
         message = (
