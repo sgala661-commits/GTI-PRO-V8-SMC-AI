@@ -30,8 +30,8 @@ jobs:
 
       - name: Test Angel One Live Spot
         env:
-          ANGEL_API_KEY: $&#123;&#123; secrets.ANGEL_API_KEY &#125;&#125;
-          ANGEL_CLIENT_CODE: $&#123;&#123; secrets.ANGEL_CLIENT_CODE &#125;&#125;
-          ANGEL_PASSWORD: $&#123;&#123; secrets.ANGEL_PASSWORD &#125;&#125;
-          ANGEL_TOTP_SECRET: $&#123;&#123; secrets.ANGEL_TOTP_SECRET &#125;&#125;
+          ANGEL_API_KEY: ${{ secrets.ANGEL_API_KEY }}
+          ANGEL_CLIENT_CODE: ${{ secrets.ANGEL_CLIENT_CODE }}
+          ANGEL_PASSWORD: ${{ secrets.ANGEL_PASSWORD }}
+          ANGEL_TOTP_SECRET: ${{ secrets.ANGEL_TOTP_SECRET }}
         run: python test_live_options.py
