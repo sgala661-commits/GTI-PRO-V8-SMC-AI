@@ -1,7 +1,9 @@
 
 import os
+import re
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
+from urllib.parse import urlparse, parse_qs
 
 import pandas as pd
 import pyotp
@@ -22,20 +24,71 @@ VALID_INTERVALS = {
 }
 
 
+def get_clean_totp_secret(raw_secret):
+    if not raw_secret:
+        raise ValueError("ANGEL_TOTP_SECRET is empty")
+
+    secret = raw_secret.strip()
+
+    # Extract secret from an Authenticator URI
+    if secret.lower().startswith("otpauth://"):
+        parsed = urlparse(secret)
+        params = parse_qs(parsed.query)
+        values = params.get("secret", [])
+
+        if not values:
+            raise ValueError(
+                "TOTP URI does not contain a secret parameter"
+            )
+
+        secret = values[0]
+
+    # Normalize spaces and hyphens
+    secret = re.sub(r"[\s-]", "", secret).upper()
+
+    # Remove optional Base32 padding for normalization
+    secret = secret.rstrip("=")
+
+    if not secret:
+        raise ValueError("TOTP secret is empty after cleaning")
+
+    if not re.fullmatch(r"[A-Z2-7]+", secret):
+        raise ValueError(
+            "TOTP secret has invalid characters. "
+            "Use the original Base32 Secret Key."
+        )
+
+    # Validate Base32 decoding without displaying the secret
+    try:
+        import base64
+
+        padded = secret + "=" * ((8 - len(secret) % 8) % 8)
+        base64.b32decode(padded, casefold=True)
+
+    except Exception:
+        raise ValueError(
+            "TOTP secret is not valid Base32"
+        ) from None
+
+    return secret
+
+
 def create_client():
     api_key = os.getenv("ANGEL_API_KEY")
     client_code = os.getenv("ANGEL_CLIENT_CODE")
     password = os.getenv("ANGEL_PASSWORD")
-    totp_secret = os.getenv("ANGEL_TOTP_SECRET")
+    raw_secret = os.getenv("ANGEL_TOTP_SECRET")
 
-    if not all([api_key, client_code, password, totp_secret]):
+    if not all([api_key, client_code, password, raw_secret]):
         raise ValueError(
             "Angel One environment variables are missing"
         )
 
+    secret = get_clean_totp_secret(raw_secret)
+
     client = SmartConnect(api_key=api_key)
 
-    totp = pyotp.TOTP(totp_secret).now()
+    totp = pyotp.TOTP(secret).now()
 
     session = client.generateSession(
         client_code,
@@ -49,6 +102,7 @@ def create_client():
             if isinstance(session, dict)
             else "Invalid login response"
         )
+
         raise RuntimeError(
             "Angel One login failed: " + str(message)
         )
@@ -94,6 +148,7 @@ def get_historical_candles(
             if isinstance(response, dict)
             else "Invalid API response"
         )
+
         raise RuntimeError(
             "Candle API failed: " + str(message)
         )
