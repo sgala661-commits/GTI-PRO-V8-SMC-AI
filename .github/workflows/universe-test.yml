@@ -28,6 +28,9 @@ jobs:
       - name: Test Options Scanner
         run: python test_options_scanner.py
 
+      - name: Test Options Intelligence
+        run: python test_options_intelligence.py
+
       - name: Test Angel One Live Spot
         env:
           ANGEL_API_KEY: ${{ secrets.ANGEL_API_KEY }}
