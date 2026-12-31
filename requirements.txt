@@ -1,0 +1,12 @@
+
+pandas
+numpy
+requests
+smartapi-python
+pyotp
+flask
+matplotlib
+gunicorn
+logzero
+websocket-client
+pycryptodome
