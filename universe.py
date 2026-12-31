@@ -25,22 +25,20 @@ def get_cash_universe(master):
 
     required = ["exch_seg", "symbol", "token"]
     if not all(col in df.columns for col in required):
-        raise ValueError("Instrument master columns are missing")
+        raise ValueError("Cash master columns are missing")
 
     exchange = df["exch_seg"].astype(str).str.upper().str.strip()
     symbol = df["symbol"].astype(str).str.upper().str.strip()
 
     cash = df[
         exchange.isin(["NSE", "NSE_CM", "NSECM"]) &
-symbol.str.endswith("-EQ") &
-~symbol.str.contains("NSETEST", regex=False)
+        symbol.str.endswith("-EQ") &
+        ~symbol.str.contains("NSETEST", regex=False)
     ].copy()
 
     cash = cash[["symbol", "token"]]
     cash = cash.drop_duplicates(subset=["symbol"])
-    cash = cash.sort_values("symbol").reset_index(drop=True)
-
-    return cash
+    return cash.sort_values("symbol").reset_index(drop=True)
 
 
 def get_fo_universe(master):
@@ -48,7 +46,7 @@ def get_fo_universe(master):
 
     required = ["exch_seg", "symbol", "token", "instrumenttype"]
     if not all(col in df.columns for col in required):
-        raise ValueError("Instrument master columns are missing")
+        raise ValueError("Futures master columns are missing")
 
     exchange = df["exch_seg"].astype(str).str.upper().str.strip()
     instrument = df["instrumenttype"].astype(str).str.upper().str.strip()
@@ -62,9 +60,45 @@ def get_fo_universe(master):
 
     fo = fo[["symbol", "token", "instrumenttype"]]
     fo = fo.drop_duplicates(subset=["symbol", "token"])
-    fo = fo.sort_values("symbol").reset_index(drop=True)
+    return fo.sort_values("symbol").reset_index(drop=True)
 
-    return fo
+
+def get_options_universe(master):
+    df = master.copy()
+
+    required = [
+        "exch_seg", "symbol", "token",
+        "instrumenttype", "expiry", "strike"
+    ]
+    if not all(col in df.columns for col in required):
+        raise ValueError("Options master columns are missing")
+
+    exchange = df["exch_seg"].astype(str).str.upper().str.strip()
+    instrument = df["instrumenttype"].astype(str).str.upper().str.strip()
+    symbol = df["symbol"].astype(str).str.upper().str.strip()
+
+    options = df[
+        exchange.isin(["NFO", "NFO_FO", "NFOFO"]) &
+        instrument.isin(["OPTSTK", "OPTIDX"]) &
+        symbol.str.endswith(("CE", "PE")) &
+        ~symbol.str.contains("NSETEST|NFO_TEST", regex=True)
+    ].copy()
+
+    options = options[
+        ["symbol", "token", "instrumenttype", "expiry", "strike"]
+    ]
+
+    options["option_type"] = options["symbol"].str[-2:]
+    options["strike"] = pd.to_numeric(
+        options["strike"], errors="coerce"
+    )
+
+    options = options.dropna(subset=["strike", "expiry"])
+    options = options.drop_duplicates(subset=["symbol", "token"])
+
+    return options.sort_values(
+        ["symbol", "expiry", "strike"]
+    ).reset_index(drop=True)
 
 
 def get_universe():
@@ -72,12 +106,15 @@ def get_universe():
 
     cash = get_cash_universe(master)
     fo = get_fo_universe(master)
+    options = get_options_universe(master)
 
     return {
         "cash": cash,
         "fo": fo,
+        "options": options,
         "cash_count": len(cash),
-        "fo_count": len(fo)
+        "fo_count": len(fo),
+        "options_count": len(options)
     }
 
 
@@ -87,9 +124,13 @@ if __name__ == "__main__":
     print("GTI PRO V8 UNIVERSE TEST")
     print("Cash stocks:", universe["cash_count"])
     print("F&O Futures:", universe["fo_count"])
+    print("F&O Options:", universe["options_count"])
 
     print("\nCash samples:")
-    print(universe["cash"].head(10).to_string(index=False))
+    print(universe["cash"].head(5).to_string(index=False))
 
-    print("\nF&O samples:")
-    print(universe["fo"].head(10).to_string(index=False))
+    print("\nFutures samples:")
+    print(universe["fo"].head(5).to_string(index=False))
+
+    print("\nOptions samples:")
+    print(universe["options"].head(10).to_string(index=False))
