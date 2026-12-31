@@ -1,27 +1,33 @@
 
-name: GTI PRO V8 Universe Test
+from universe import get_universe
 
-on:
-  workflow_dispatch:
 
-jobs:
-  universe-test:
-    runs-on: ubuntu-latest
+def main():
+    print("=" * 45)
+    print("GTI PRO V8 - UNIVERSE TEST")
+    print("=" * 45)
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+    universe = get_universe()
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
+    cash = universe["cash"]
+    fo = universe["fo"]
 
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install pandas requests
+    print("\nCASH EQUITY")
+    print("Total stocks:", len(cash))
+    print(cash.head(10).to_string(index=False))
 
-      - name: Run Universe Test
-        run: |
-          python test_universe.py
+    print("\nF&O FUTURES")
+    print("Total contracts:", len(fo))
+    print(fo.head(10).to_string(index=False))
+
+    print("\nTEST RESULT")
+
+    if len(cash) > 0 and len(fo) > 0:
+        print("SUCCESS: Cash and F&O data received")
+    else:
+        print("FAILED: One or both lists are empty")
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()
