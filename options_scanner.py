@@ -9,13 +9,6 @@ def select_option_contracts(
     expiry=None,
     strike_count=5
 ):
-    """
-    Select CE and PE contracts around ATM.
-
-    strike_count=5 means up to 5 strikes
-    below and 5 strikes above ATM.
-    """
-
     if options is None or options.empty:
         raise ValueError("Options list is empty")
 
@@ -23,12 +16,8 @@ def select_option_contracts(
         raise ValueError("Spot price must be positive")
 
     required = [
-        "symbol",
-        "token",
-        "instrumenttype",
-        "expiry",
-        "strike",
-        "option_type"
+        "symbol", "token", "instrumenttype",
+        "expiry", "strike", "option_type"
     ]
 
     missing = [
@@ -37,11 +26,12 @@ def select_option_contracts(
     ]
 
     if missing:
-        raise ValueError(
-            f"Missing columns: {missing}"
-        )
+        raise ValueError(f"Missing columns: {missing}")
 
     data = options.copy()
+
+    data["symbol"] = data["symbol"].astype(str).str.upper()
+    data["option_type"] = data["option_type"].astype(str).str.upper()
 
     data["expiry_date"] = pd.to_datetime(
         data["expiry"],
@@ -49,10 +39,10 @@ def select_option_contracts(
         errors="coerce"
     )
 
+    # Angel One master stores strike multiplied by 100.
     data["strike"] = pd.to_numeric(
-        data["strike"],
-        errors="coerce"
-    )
+        data["strike"], errors="coerce"
+    ) / 100.0
 
     data = data.dropna(
         subset=["expiry_date", "strike"]
@@ -60,12 +50,8 @@ def select_option_contracts(
 
     underlying = str(underlying).upper().strip()
 
-    # Match the underlying name at the start
-    # of the option symbol.
     data = data[
-        data["symbol"].str.upper().str.startswith(
-            underlying
-        )
+        data["symbol"].str.startswith(underlying)
     ].copy()
 
     if data.empty:
@@ -75,8 +61,7 @@ def select_option_contracts(
 
     if expiry:
         requested_expiry = pd.to_datetime(
-            expiry,
-            errors="coerce"
+            expiry, errors="coerce"
         )
 
         if pd.isna(requested_expiry):
@@ -96,20 +81,14 @@ def select_option_contracts(
         )
 
         if not valid_expiries:
-            raise ValueError(
-                "No upcoming expiry found"
-            )
-
-        selected_expiry = valid_expiries[0]
+            raise ValueError("No upcoming expiry found")
 
         data = data[
-            data["expiry_date"] == selected_expiry
+            data["expiry_date"] == valid_expiries[0]
         ]
 
     if data.empty:
-        raise ValueError(
-            "No contracts found for selected expiry"
-        )
+        raise ValueError("No contracts for selected expiry")
 
     strikes = sorted(data["strike"].unique())
 
@@ -118,13 +97,10 @@ def select_option_contracts(
         key=lambda value: abs(value - spot_price)
     )
 
-    strike_index = strikes.index(atm_strike)
+    atm_index = strikes.index(atm_strike)
 
-    start = max(0, strike_index - strike_count)
-    end = min(
-        len(strikes),
-        strike_index + strike_count + 1
-    )
+    start = max(0, atm_index - strike_count)
+    end = min(len(strikes), atm_index + strike_count + 1)
 
     selected_strikes = strikes[start:end]
 
@@ -133,23 +109,16 @@ def select_option_contracts(
         data["option_type"].isin(["CE", "PE"])
     ].copy()
 
-    result["moneyness"] = result["strike"].apply(
-        lambda strike: (
-            "ATM" if strike == atm_strike
-            else "ITM" if (
-                (result.loc[
-                    result["strike"] == strike,
-                    "option_type"
-                ].iloc[0] == "CE" and strike < spot_price)
-                or
-                (result.loc[
-                    result["strike"] == strike,
-                    "option_type"
-                ].iloc[0] == "PE" and strike > spot_price)
-            )
-            else "OTM"
-        )
-    )
+    def classify(row):
+        if row["strike"] == atm_strike:
+            return "ATM"
+
+        if row["option_type"] == "CE":
+            return "ITM" if row["strike"] < spot_price else "OTM"
+
+        return "ITM" if row["strike"] > spot_price else "OTM"
+
+    result["moneyness"] = result.apply(classify, axis=1)
 
     return result.sort_values(
         ["strike", "option_type"]
