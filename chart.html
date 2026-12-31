@@ -1,0 +1,972 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>GTI PRO V7 SMC AI</title>
+
+    <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            margin: 10px;
+            background: #101820;
+            color: white;
+        }
+
+        h2 {
+            color: #00E5FF;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin: 12px 0;
+        }
+
+        select, button {
+            padding: 11px;
+            border-radius: 5px;
+            border: 1px solid #455A64;
+            font-size: 14px;
+        }
+
+        select {
+            background: #1B2836;
+            color: white;
+        }
+
+        button {
+            background: #00897B;
+            color: white;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+        }
+
+        #status {
+            margin: 12px 0;
+            padding: 10px;
+            background: #1B2836;
+            border-radius: 5px;
+            font-size: 13px;
+            line-height: 1.7;
+            overflow-wrap: anywhere;
+        }
+
+        #chartWrapper {
+            position: relative;
+            width: 100%;
+            height: 480px;
+        }
+
+        #chart {
+            width: 100%;
+            height: 100%;
+        }
+
+        #smcOverlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        #markerInfo {
+            margin: 10px 0;
+            padding: 12px;
+            background: #1B2836;
+            border: 1px solid #455A64;
+            border-radius: 6px;
+            font-size: 13px;
+            line-height: 1.8;
+            overflow-wrap: anywhere;
+        }
+
+        .info-title {
+            color: #00E5FF;
+            font-weight: bold;
+        }
+
+        .legend {
+            display: flex;
+            gap: 14px;
+            flex-wrap: wrap;
+            margin: 12px 0;
+            font-size: 12px;
+            color: #D9E1F2;
+        }
+
+        .legend span {
+            white-space: nowrap;
+        }
+
+        @media (max-width: 600px) {
+            #chartWrapper {
+                height: 390px;
+            }
+
+            h2 {
+                font-size: 20px;
+            }
+
+            select, button {
+                flex: 1;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<h2>GTI PRO V7 SMC AI</h2>
+
+<div class="controls">
+
+    <select id="timeframeSelect">
+        <option value="5M">5 Minute</option>
+        <option value="15M">15 Minute</option>
+    </select>
+
+    <button id="refreshButton">
+        Refresh Chart
+    </button>
+
+</div>
+
+<div id="status">
+    Connecting to Angel One...
+</div>
+
+<div class="legend">
+    <span>🔵 EMA 20</span>
+    <span>🟠 EMA 50</span>
+    <span>🟢 Bullish SMC</span>
+    <span>🔴 Bearish SMC</span>
+</div>
+
+<div id="markerInfo">
+    <div class="info-title">SMC INFORMATION</div>
+    Tap any candle to view details.
+</div>
+
+<div id="chartWrapper">
+    <div id="chart"></div>
+    <canvas id="smcOverlay"></canvas>
+</div>
+
+<script>
+"use strict";
+
+// =====================================
+// ELEMENTS
+// =====================================
+
+const container = document.getElementById("chart");
+const wrapper = document.getElementById("chartWrapper");
+const canvas = document.getElementById("smcOverlay");
+
+const statusBox = document.getElementById("status");
+const markerInfo = document.getElementById("markerInfo");
+
+const timeframeSelect =
+    document.getElementById("timeframeSelect");
+
+const refreshButton =
+    document.getElementById("refreshButton");
+
+const ctx = canvas.getContext("2d");
+
+// =====================================
+// CHART INITIALIZATION
+// =====================================
+
+const chart = LightweightCharts.createChart(container, {
+
+    width: container.clientWidth,
+    height: wrapper.clientHeight,
+
+    layout: {
+        background: { color: "#101820" },
+        textColor: "#D9E1F2"
+    },
+
+    grid: {
+        vertLines: { color: "#263442" },
+        horzLines: { color: "#263442" }
+    },
+
+    rightPriceScale: {
+        borderColor: "#455A64"
+    },
+
+    timeScale: {
+        timeVisible: true,
+        secondsVisible: false,
+        borderColor: "#455A64"
+    },
+
+    crosshair: {
+        mode: LightweightCharts.CrosshairMode.Normal
+    },
+
+    handleScroll: true,
+    handleScale: true
+});
+
+// =====================================
+// CANDLESTICK SERIES
+// =====================================
+
+const candles = chart.addCandlestickSeries({
+
+    upColor: "#00C853",
+    downColor: "#FF5252",
+
+    borderUpColor: "#00C853",
+    borderDownColor: "#FF5252",
+
+    wickUpColor: "#00C853",
+    wickDownColor: "#FF5252"
+
+});
+
+// =====================================
+// EMA SERIES
+// =====================================
+
+const ema20 = chart.addLineSeries({
+
+    color: "#00E5FF",
+    lineWidth: 2,
+    title: "EMA 20",
+
+    lastValueVisible: false,
+    priceLineVisible: false
+
+});
+
+const ema50 = chart.addLineSeries({
+
+    color: "#FF9800",
+    lineWidth: 2,
+    title: "EMA 50",
+
+    lastValueVisible: false,
+    priceLineVisible: false
+
+});
+
+// =====================================
+// GLOBAL VARIABLES
+// =====================================
+
+let lastCandles = [];
+let lastOverlays = {};
+let markerDetails = {};
+
+let chartLoaded = false;
+let redrawPending = false;
+let requestNumber = 0;
+
+const MAX_VISIBLE_MARKERS = 8;
+
+// =====================================
+// HELPERS
+// =====================================
+
+function timeKey(time) {
+    return JSON.stringify(time);
+}
+
+function formatPrice(value) {
+
+    if (
+        value === null ||
+        value === undefined ||
+        !Number.isFinite(Number(value))
+    ) {
+        return "N/A";
+    }
+
+    return Number(value).toFixed(2);
+}
+
+function showInfo(title, lines) {
+
+    markerInfo.replaceChildren();
+
+    const heading = document.createElement("div");
+
+    heading.className = "info-title";
+    heading.textContent = title;
+
+    markerInfo.appendChild(heading);
+
+    lines.forEach(line => {
+
+        const row = document.createElement("div");
+
+        row.textContent = line;
+
+        markerInfo.appendChild(row);
+
+    });
+}
+
+// =====================================
+// GET FVG AND ORDER BLOCK ZONES
+// =====================================
+
+function getZones(overlays) {
+
+    return [
+
+        ...(overlays.fair_value_gaps || []).map(zone => ({
+            ...zone,
+            zoneLabel: "FVG"
+        })),
+
+        ...(overlays.order_blocks || []).map(zone => ({
+            ...zone,
+            zoneLabel: "ORDER BLOCK"
+        }))
+
+    ];
+}
+
+// =====================================
+// BUILD SMC MARKERS
+// =====================================
+
+function buildMarkers(overlays, data) {
+
+    markerDetails = {};
+
+    const groups = new Map();
+
+    function addEvent(item, label, bullish) {
+
+        const index = Number(item.index);
+
+        if (
+            !Number.isInteger(index) ||
+            index < 0 ||
+            index >= data.length
+        ) {
+            return;
+        }
+
+        const key = timeKey(data[index].time);
+
+        if (!markerDetails[key]) {
+            markerDetails[key] = [];
+        }
+
+        markerDetails[key].push({
+            label: label,
+            bullish: bullish,
+            item: item
+        });
+
+        if (!groups.has(index)) {
+            groups.set(index, []);
+        }
+
+        groups.get(index).push({
+            label: label,
+            bullish: bullish
+        });
+
+    }
+
+    // BOS AND CHOCH
+
+    (overlays.structure || []).forEach(item => {
+
+        const type = String(item.type || "").toUpperCase();
+
+        addEvent(
+            item,
+            type.includes("CHOCH") ? "CHoCH" : "BOS",
+            type.includes("BULLISH")
+        );
+
+    });
+
+    // LIQUIDITY SWEEPS
+
+    (overlays.liquidity_sweeps || []).forEach(item => {
+
+        const type = String(item.type || "").toUpperCase();
+
+        const bullish = type.includes("SELL_SIDE");
+
+        addEvent(
+            item,
+            bullish ? "SSL" : "BSL",
+            bullish
+        );
+
+    });
+
+    const latestGroups = [...groups.entries()]
+        .sort((a, b) => a[0] - b[0])
+        .slice(-MAX_VISIBLE_MARKERS);
+
+    return latestGroups.map(([index, events]) => {
+
+        const bullishCount = events.filter(
+            event => event.bullish
+        ).length;
+
+        const bearishCount = events.length - bullishCount;
+
+        let position = "aboveBar";
+        let color = "#FFD740";
+        let shape = "circle";
+
+        if (bullishCount > bearishCount) {
+
+            position = "belowBar";
+            color = "#00E676";
+            shape = "arrowUp";
+
+        } else if (bearishCount > bullishCount) {
+
+            position = "aboveBar";
+            color = "#FF5252";
+            shape = "arrowDown";
+
+        }
+
+        return {
+
+            time: data[index].time,
+            position: position,
+            color: color,
+            shape: shape,
+            text: ""
+
+        };
+
+    });
+
+}
+
+// =====================================
+// DRAW SMC ZONES
+// =====================================
+
+function drawSMCZones() {
+
+    if (!chartLoaded) return;
+
+    const width = wrapper.clientWidth;
+    const height = wrapper.clientHeight;
+
+    const dpr = window.devicePixelRatio || 1;
+
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+
+    canvas.style.width = width + "px";
+    canvas.style.height = height + "px";
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    ctx.clearRect(0, 0, width, height);
+
+    const timeScale = chart.timeScale();
+    const plotWidth = timeScale.width();
+
+    ctx.save();
+
+    ctx.beginPath();
+    ctx.rect(0, 0, plotWidth, height);
+    ctx.clip();
+
+    // FVG AND ORDER BLOCKS
+
+    getZones(lastOverlays).forEach(zone => {
+
+        const index = Number(zone.index);
+        const candle = lastCandles[index];
+
+        if (!candle) return;
+
+        const x = timeScale.timeToCoordinate(candle.time);
+
+        const high = Number(zone.high);
+        const low = Number(zone.low);
+
+        if (
+            x === null ||
+            !Number.isFinite(high) ||
+            !Number.isFinite(low)
+        ) {
+            return;
+        }
+
+        const yTop = candles.priceToCoordinate(
+            Math.max(high, low)
+        );
+
+        const yBottom = candles.priceToCoordinate(
+            Math.min(high, low)
+        );
+
+        if (yTop === null || yBottom === null) return;
+
+        const left = Math.max(0, x);
+        const zoneWidth = plotWidth - left;
+
+        if (zoneWidth <= 0) return;
+
+        const zoneHeight = Math.max(2, yBottom - yTop);
+
+        const bullish = String(zone.type || "")
+            .toUpperCase()
+            .includes("BULLISH");
+
+        const mitigated = zone.mitigated === true;
+
+        ctx.fillStyle = bullish
+            ? (
+                mitigated
+                    ? "rgba(0,230,118,0.04)"
+                    : "rgba(0,230,118,0.13)"
+            )
+            : (
+                mitigated
+                    ? "rgba(255,82,82,0.04)"
+                    : "rgba(255,82,82,0.13)"
+            );
+
+        ctx.strokeStyle = bullish ? "#00E676" : "#FF5252";
+
+        ctx.lineWidth = 1;
+
+        ctx.setLineDash(mitigated ? [4, 4] : []);
+
+        ctx.fillRect(left, yTop, zoneWidth, zoneHeight);
+        ctx.strokeRect(left, yTop, zoneWidth, zoneHeight);
+
+        if (zoneWidth > 100 && zoneHeight > 15) {
+
+            ctx.setLineDash([]);
+
+            ctx.fillStyle = "#FFFFFF";
+            ctx.font = "bold 10px Arial";
+
+            ctx.fillText(
+                zone.zoneLabel + " " +
+                (bullish ? "BULL" : "BEAR"),
+                left + 6,
+                yTop + 12
+            );
+
+        }
+
+    });
+
+    // EQUAL HIGH AND EQUAL LOW
+
+    (lastOverlays.equal_levels || []).forEach(level => {
+
+        const candle = lastCandles[Number(level.index)];
+
+        if (!candle) return;
+
+        const x = timeScale.timeToCoordinate(candle.time);
+
+        const y = candles.priceToCoordinate(
+            Number(level.price)
+        );
+
+        if (x === null || y === null) return;
+
+        const isHigh = String(level.type || "")
+            .toUpperCase()
+            .includes("HIGH");
+
+        ctx.beginPath();
+
+        ctx.setLineDash([5, 4]);
+
+        ctx.strokeStyle = isHigh ? "#FFB74D" : "#29B6F6";
+
+        ctx.lineWidth = 1;
+
+        ctx.moveTo(Math.max(0, x), y);
+        ctx.lineTo(plotWidth, y);
+
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = isHigh ? "#FFB74D" : "#29B6F6";
+
+        ctx.font = "bold 10px Arial";
+
+        ctx.fillText(
+            isHigh ? "EQH" : "EQL",
+            Math.max(4, x + 5),
+            y - 5
+        );
+
+    });
+
+    ctx.restore();
+
+}
+
+// =====================================
+// REDRAW SCHEDULER
+// =====================================
+
+function scheduleRedraw() {
+
+    if (!chartLoaded || redrawPending) return;
+
+    redrawPending = true;
+
+    requestAnimationFrame(() => {
+
+        redrawPending = false;
+
+        drawSMCZones();
+
+    });
+
+}
+
+// =====================================
+// LOAD LIVE CHART DATA
+// =====================================
+
+async function loadChart() {
+
+    const thisRequest = ++requestNumber;
+
+    refreshButton.disabled = true;
+
+    try {
+
+        statusBox.innerText = "Loading Angel One market data...";
+
+        const selectedTimeframe = timeframeSelect.value;
+
+        const response = await fetch(
+            "/api/chart?timeframe=" +
+            encodeURIComponent(selectedTimeframe),
+            { cache: "no-store" }
+        );
+
+        if (!response.ok) {
+
+            const errorData = await response.json().catch(
+                () => ({})
+            );
+
+            throw new Error(
+                errorData.message || "API Error: " + response.status
+            );
+
+        }
+
+        const data = await response.json();
+
+        if (thisRequest !== requestNumber) return;
+
+        if (
+            data.status !== "success" ||
+            !Array.isArray(data.candles) ||
+            data.candles.length === 0
+        ) {
+            throw new Error("No valid market candles received");
+        }
+
+        // CANDLE DATA
+
+        candles.setData(data.candles);
+
+        // EMA DATA
+
+        const ema20Data = [];
+        const ema50Data = [];
+
+        (data.ema || []).forEach(item => {
+
+            if (item.EMA_20 != null) {
+
+                ema20Data.push({
+                    time: item.time,
+                    value: item.EMA_20
+                });
+
+            }
+
+            if (item.EMA_50 != null) {
+
+                ema50Data.push({
+                    time: item.time,
+                    value: item.EMA_50
+                });
+
+            }
+
+        });
+
+        ema20.setData(ema20Data);
+        ema50.setData(ema50Data);
+
+        // SMC OVERLAYS
+
+        lastCandles = data.candles;
+
+        lastOverlays = data.overlays || {};
+
+        const markers = buildMarkers(
+            lastOverlays,
+            lastCandles
+        );
+
+        candles.setMarkers(markers);
+
+        chart.timeScale().fitContent();
+
+        chartLoaded = true;
+
+        scheduleRedraw();
+
+        // SIGNAL INFORMATION
+
+        const signal =
+            data.signal && data.signal.signal
+                ? data.signal.signal
+                : "NO SIGNAL";
+
+        statusBox.innerText =
+            "Source: " + data.source +
+            " | Symbol: " + data.symbol +
+            " | Timeframe: " + data.timeframe +
+            " | Signal: " + signal +
+            " | Candles: " + data.candles.length;
+
+        showInfo(
+            "GTI PRO V7 MARKET INFORMATION",
+            [
+                "Source: " + data.source,
+                "Symbol: " + data.symbol,
+                "Timeframe: " + data.timeframe,
+                "Candles: " + data.candles.length,
+                "Signal: " + signal,
+                "Visible SMC markers: " + markers.length,
+                "Chart data loaded successfully."
+            ]
+        );
+
+    } catch (error) {
+
+        console.error("GTI PRO V7 Error:", error);
+
+        if (thisRequest === requestNumber) {
+
+            statusBox.innerText =
+                "Chart Error: " + error.message;
+
+            showInfo(
+                "CHART ERROR",
+                [error.message]
+            );
+
+        }
+
+    } finally {
+
+        if (thisRequest === requestNumber) {
+            refreshButton.disabled = false;
+        }
+
+    }
+
+}
+
+// =====================================
+// CANDLE CLICK INFORMATION
+// =====================================
+
+chart.subscribeClick(param => {
+
+    if (!param.time || !chartLoaded) return;
+
+    const key = timeKey(param.time);
+
+    const index = lastCandles.findIndex(
+        candle => timeKey(candle.time) === key
+    );
+
+    if (index < 0) return;
+
+    const candle = lastCandles[index];
+
+    const lines = [
+
+        "Date: " + JSON.stringify(candle.time),
+
+        "Open: " + formatPrice(candle.open),
+
+        "High: " + formatPrice(candle.high),
+
+        "Low: " + formatPrice(candle.low),
+
+        "Close: " + formatPrice(candle.close),
+
+        "Volume: " + (candle.volume ?? "N/A")
+
+    ];
+
+    // BOS / CHOCH / LIQUIDITY
+
+    const events = markerDetails[key] || [];
+
+    if (events.length) {
+
+        lines.push("");
+        lines.push("SMC EVENTS:");
+
+        events.forEach(event => {
+
+            lines.push(
+                event.label + " | " +
+                String(event.item.type || "UNKNOWN")
+            );
+
+            if (event.item.price !== undefined) {
+
+                lines.push(
+                    "Price: " + formatPrice(event.item.price)
+                );
+
+            }
+
+        });
+
+    } else {
+
+        lines.push("");
+        lines.push(
+            "No BOS / CHoCH / Liquidity event on this candle."
+        );
+
+    }
+
+    // FVG / ORDER BLOCK
+
+    const zones = getZones(lastOverlays).filter(
+        zone => Number(zone.index) === index
+    );
+
+    if (zones.length) {
+
+        lines.push("");
+        lines.push("SMC ZONES:");
+
+        zones.forEach(zone => {
+
+            lines.push(
+                zone.zoneLabel + " | " +
+                String(zone.type || "UNKNOWN")
+            );
+
+            lines.push(
+                "High: " + formatPrice(zone.high) +
+                " | Low: " + formatPrice(zone.low)
+            );
+
+            lines.push(
+                "Status: " +
+                (zone.mitigated ? "MITIGATED" : "ACTIVE")
+            );
+
+        });
+
+    }
+
+    // EQUAL LEVELS
+
+    const levels = (lastOverlays.equal_levels || [])
+        .filter(level => Number(level.index) === index);
+
+    if (levels.length) {
+
+        lines.push("");
+        lines.push("EQUAL LEVELS:");
+
+        levels.forEach(level => {
+
+            lines.push(
+                String(level.type || "EQUAL LEVEL") +
+                " | Price: " + formatPrice(level.price)
+            );
+
+        });
+
+    }
+
+    showInfo("CANDLE / SMC DETAILS", lines);
+
+});
+
+// =====================================
+// CHART EVENTS
+// =====================================
+
+chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
+
+    scheduleRedraw();
+
+});
+
+// =====================================
+// TIMEFRAME CHANGE
+// =====================================
+
+timeframeSelect.addEventListener("change", () => {
+
+    chartLoaded = false;
+
+    loadChart();
+
+});
+
+// =====================================
+// MANUAL REFRESH
+// =====================================
+
+refreshButton.addEventListener("click", () => {
+
+    loadChart();
+
+});
+
+// =====================================
+// RESPONSIVE CHART
+// =====================================
+
+if (typeof ResizeObserver !== "undefined") {
+
+    const resizeObserver = new ResizeObserver(() 
