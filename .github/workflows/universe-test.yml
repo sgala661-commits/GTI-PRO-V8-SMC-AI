@@ -20,12 +20,18 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pandas requests numpy
+          pip install -r requirements.txt
 
       - name: Test Cash Futures and Options Universe
-        run: |
-          python test_universe.py
+        run: python test_universe.py
 
       - name: Test Options Scanner
-        run: |
-          python test_options_scanner.py
+        run: python test_options_scanner.py
+
+      - name: Test Angel One Live Spot
+        env:
+          ANGEL_API_KEY: $&#123;&#123; secrets.ANGEL_API_KEY &#125;&#125;
+          ANGEL_CLIENT_CODE: $&#123;&#123; secrets.ANGEL_CLIENT_CODE &#125;&#125;
+          ANGEL_PASSWORD: $&#123;&#123; secrets.ANGEL_PASSWORD &#125;&#125;
+          ANGEL_TOTP_SECRET: $&#123;&#123; secrets.ANGEL_TOTP_SECRET &#125;&#125;
+        run: python test_live_options.py
