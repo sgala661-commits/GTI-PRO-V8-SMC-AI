@@ -1,4 +1,5 @@
 
+import os
 from flask import Flask, render_template
 from chart_api import chart_api
 
@@ -14,9 +15,10 @@ def home():
 
 @app.route("/health")
 def health():
-    return {"status": "GTI PRO V7 is running"}
+    return {"status": "GTI PRO V8 is running"}
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000)
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port)
     
