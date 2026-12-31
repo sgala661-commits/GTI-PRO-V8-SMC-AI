@@ -32,7 +32,8 @@ def get_cash_universe(master):
 
     cash = df[
         exchange.isin(["NSE", "NSE_CM", "NSECM"]) &
-        symbol.str.endswith("-EQ")
+symbol.str.endswith("-EQ") &
+~symbol.str.contains("NSETEST", regex=False)
     ].copy()
 
     cash = cash[["symbol", "token"]]
