@@ -1,5 +1,5 @@
 
-name: GTI PRO V8 Universe Test
+name: GTI PRO V8 Complete Universe Test
 
 on:
   workflow_dispatch:
@@ -20,7 +20,12 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pandas requests
+          pip install pandas requests numpy
 
-      - name: Run Universe Test
-        run: python test_universe.py
+      - name: Test Cash Futures and Options Universe
+        run: |
+          python test_universe.py
+
+      - name: Test Options Scanner
+        run: |
+          python test_options_scanner.py
