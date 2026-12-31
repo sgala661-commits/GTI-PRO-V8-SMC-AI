@@ -7,8 +7,9 @@ MASTER_URL = (
     "OpenAPI_File/files/OpenAPIScripMaster.json"
 )
 
+
 def download_master():
-    response = requests.get(MASTER_URL, timeout=30)
+    response = requests.get(MASTER_URL, timeout=60)
     response.raise_for_status()
 
     data = response.json()
@@ -22,14 +23,16 @@ def download_master():
 def get_cash_universe(master):
     df = master.copy()
 
-    required = ["exch_seg", "symbol", "token", "instrumenttype"]
+    required = ["exch_seg", "symbol", "token"]
     if not all(col in df.columns for col in required):
         raise ValueError("Instrument master columns are missing")
 
+    exchange = df["exch_seg"].astype(str).str.upper().str.strip()
+    symbol = df["symbol"].astype(str).str.upper().str.strip()
+
     cash = df[
-        (df["exch_seg"] == "NSE") &
-        (df["instrumenttype"] == "EQ") &
-        (df["symbol"].astype(str).str.endswith("-EQ"))
+        exchange.isin(["NSE", "NSE_CM", "NSECM"]) &
+        symbol.str.endswith("-EQ")
     ].copy()
 
     cash = cash[["symbol", "token"]]
@@ -46,9 +49,14 @@ def get_fo_universe(master):
     if not all(col in df.columns for col in required):
         raise ValueError("Instrument master columns are missing")
 
+    exchange = df["exch_seg"].astype(str).str.upper().str.strip()
+    instrument = df["instrumenttype"].astype(str).str.upper().str.strip()
+    symbol = df["symbol"].astype(str).str.upper().str.strip()
+
     fo = df[
-        (df["exch_seg"] == "NFO") &
-        (df["instrumenttype"].isin(["FUTSTK", "FUTIDX"]))
+        exchange.isin(["NFO", "NFO_FO", "NFOFO"]) &
+        instrument.isin(["FUTSTK", "FUTIDX"]) &
+        ~symbol.str.contains("NSETEST|NFO_TEST", regex=True)
     ].copy()
 
     fo = fo[["symbol", "token", "instrumenttype"]]
@@ -77,7 +85,7 @@ if __name__ == "__main__":
 
     print("GTI PRO V8 UNIVERSE TEST")
     print("Cash stocks:", universe["cash_count"])
-    print("F&O contracts:", universe["fo_count"])
+    print("F&O Futures:", universe["fo_count"])
 
     print("\nCash samples:")
     print(universe["cash"].head(10).to_string(index=False))
