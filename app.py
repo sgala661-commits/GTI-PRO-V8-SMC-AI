@@ -1,14 +1,18 @@
+
 import os
 
 from flask import Flask, render_template, jsonify, request
 
 from chart_api import chart_api
+from stock_search import stock_search
 from scanner import run_cash_scan
 from options_live_scanner import run_live_options_scan
 from fo_breakout_scanner import run_fo_breakout_scan
 
 app = Flask(__name__)
+
 app.register_blueprint(chart_api)
+app.register_blueprint(stock_search)
 
 
 @app.route("/")
@@ -20,13 +24,12 @@ def home():
 def health():
     return jsonify({
         "status": "GTI PRO V8 is running",
+        "stock_search": True,
         "automatic_orders": False
     })
 
 
-# ==========================================
 # CASH SCANNER
-# ==========================================
 
 @app.route("/api/scanner/cash", methods=["GET"])
 def cash_scanner_api():
@@ -65,9 +68,7 @@ def cash_scanner_api():
         }), 503
 
 
-# ==========================================
 # MULTI-STOCK OPTIONS SCANNER
-# ==========================================
 
 @app.route("/api/scanner/options", methods=["GET"])
 def options_scanner_api():
@@ -99,9 +100,7 @@ def options_scanner_api():
         }), 503
 
 
-# ==========================================
-# ALL F&O EARLY BREAKOUT / BREAKDOWN
-# ==========================================
+# ALL F&O BREAKOUT / BREAKDOWN
 
 @app.route("/api/scanner/fo-breakout", methods=["GET"])
 def fo_breakout_scanner_api():
@@ -128,9 +127,7 @@ def fo_breakout_scanner_api():
         }), 503
 
 
-# ==========================================
 # START SERVER
-# ==========================================
 
 if __name__ == "__main__":
 
