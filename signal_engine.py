@@ -1,12 +1,24 @@
+
 def generate_signal(df):
     if len(df) < 50:
-        return {"signal": "WAIT", "reason": "Insufficient candles"}
+        return {
+            "signal": "WAIT",
+            "buy_score": 0,
+            "sell_score": 0,
+            "reason": "Insufficient candles"
+        }
 
     last = df.iloc[-1]
 
     required = ["close", "EMA_20", "EMA_50", "RSI_14", "VWAP"]
+
     if any(col not in df.columns for col in required):
-        return {"signal": "WAIT", "reason": "Indicators missing"}
+        return {
+            "signal": "WAIT",
+            "buy_score": 0,
+            "sell_score": 0,
+            "reason": "Indicators missing"
+        }
 
     buy_score = 0
     sell_score = 0
@@ -28,9 +40,20 @@ def generate_signal(df):
         sell_score += 1
 
     if buy_score >= 3:
-        return {"signal": "BUY", "score": buy_score}
+        signal = "BUY"
+        reason = "Bullish EMA, VWAP and RSI confirmation"
 
-    if sell_score >= 3:
-        return {"signal": "SELL", "score": sell_score}
+    elif sell_score >= 3:
+        signal = "SELL"
+        reason = "Bearish EMA, VWAP and RSI confirmation"
 
-    return {"signal": "WAIT", "buy_score": buy_score, "sell_score": sell_score}
+    else:
+        signal = "WAIT"
+        reason = "Signal confirmation pending"
+
+    return {
+        "signal": signal,
+        "buy_score": buy_score,
+        "sell_score": sell_score,
+        "reason": reason
+    }
