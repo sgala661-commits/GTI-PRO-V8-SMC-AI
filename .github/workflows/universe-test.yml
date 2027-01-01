@@ -1,5 +1,5 @@
 
-name: GTI PRO V8 Complete Universe Test
+name: GTI PRO V8 Complete Scanner Test
 
 on:
   workflow_dispatch:
@@ -49,3 +49,11 @@ jobs:
           ANGEL_PASSWORD: ${{ secrets.ANGEL_PASSWORD }}
           ANGEL_TOTP_SECRET: ${{ secrets.ANGEL_TOTP_SECRET }}
         run: python test_options_live_scanner.py
+
+      - name: Test Cash Scanner
+        env:
+          ANGEL_API_KEY: ${{ secrets.ANGEL_API_KEY }}
+          ANGEL_CLIENT_CODE: ${{ secrets.ANGEL_CLIENT_CODE }}
+          ANGEL_PASSWORD: ${{ secrets.ANGEL_PASSWORD }}
+          ANGEL_TOTP_SECRET: ${{ secrets.ANGEL_TOTP_SECRET }}
+        run: python test_cash_scanner.py
