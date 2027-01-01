@@ -1,18 +1,9 @@
 
 def _prepare_chain(chain):
     data = chain.copy()
-
-    data["option_type"] = (
-        data["option_type"].astype(str).str.upper()
-    )
-
-    # Angel One master stores strike multiplied by 100.
-    data["strike"] = (
-        data["strike"].astype(float) / 100.0
-    )
-
+    data["option_type"] = data["option_type"].astype(str).str.upper()
+    data["strike"] = data["strike"].astype(float) / 100.0
     data["token"] = data["token"].astype(str)
-
     return data
 
 
@@ -32,11 +23,7 @@ def _get_quote(quotes, token):
     if ltp <= 0 or oi <= 0 or volume <= 0:
         return None
 
-    return {
-        "ltp": ltp,
-        "oi": oi,
-        "volume": volume
-    }
+    return {"ltp": ltp, "oi": oi, "volume": volume}
 
 
 def _find_contract(data, quotes, option_type, condition):
@@ -48,7 +35,12 @@ def _find_contract(data, quotes, option_type, condition):
     if selected.empty:
         return None
 
-    selected = selected.sort_values("strike")
+    # CE: nearest higher strike first.
+    # PE: nearest lower strike first.
+    selected = selected.sort_values(
+        "strike",
+        ascending=(option_type == "CE")
+    )
 
     for _, row in selected.iterrows():
         quote = _get_quote(quotes, row["token"])
@@ -93,14 +85,8 @@ def _make_spread(strategy_name, short_leg, hedge_leg, lot_size=1):
         "strategy": strategy_name,
         "status": "AVAILABLE",
         "legs": [
-            {
-                "action": "SELL",
-                **short_leg
-            },
-            {
-                "action": "BUY",
-                **hedge_leg
-            }
+            {"action": "SELL", **short_leg},
+            {"action": "BUY", **hedge_leg}
         ],
         "net_credit_per_unit": round(credit, 2),
         "max_profit_per_unit": round(max_profit, 2),
@@ -117,15 +103,22 @@ def _make_iron_condor(call_spread, put_spread, lot_size=1):
     if not call_spread or not put_spread:
         return None
 
-    call_credit = call_spread["net_credit_per_unit"]
-    put_credit = put_spread["net_credit_per_unit"]
+    total_credit = (
+        call_spread["net_credit_per_unit"]
+        + put_spread["net_credit_per_unit"]
+    )
 
-    total_credit = call_credit + put_credit
+    call_width = (
+        call_spread["max_loss_per_unit"]
+        + call_spread["net_credit_per_unit"]
+    )
 
-    call_loss = call_spread["max_loss_per_unit"]
-    put_loss = put_spread["max_loss_per_unit"]
+    put_width = (
+        put_spread["max_loss_per_unit"]
+        + put_spread["net_credit_per_unit"]
+    )
 
-    max_loss = max(call_loss, put_loss)
+    max_loss = max(call_width, put_width) - total_credit
 
     if total_credit <= 0 or max_loss <= 0:
         return None
@@ -138,28 +131,16 @@ def _make_iron_condor(call_spread, put_spread, lot_size=1):
     return {
         "strategy": "IRON_CONDOR",
         "status": "AVAILABLE",
-        "legs": (
-            call_spread["legs"] + put_spread["legs"]
-        ),
+        "legs": call_spread["legs"] + put_spread["legs"],
         "net_credit_per_unit": round(total_credit, 2),
         "max_profit_per_unit": round(total_credit, 2),
         "max_loss_per_unit": round(max_loss, 2),
-        "lower_breakeven": round(
-            short_put - total_credit, 2
-        ),
-        "upper_breakeven": round(
-            short_call + total_credit, 2
-        ),
+        "lower_breakeven": round(short_put - total_credit, 2),
+        "upper_breakeven": round(short_call + total_credit, 2),
         "lot_size": lot_size,
-        "max_profit_per_lot": round(
-            total_credit * lot_size, 2
-        ),
-        "max_loss_per_lot": round(
-            max_loss * lot_size, 2
-        ),
-        "risk_reward": round(
-            total_credit / max_loss, 3
-        )
+        "max_profit_per_lot": round(total_credit * lot_size, 2),
+        "max_loss_per_lot": round(max_loss * lot_size, 2),
+        "risk_reward": round(total_credit / max_loss, 3)
     }
 
 
@@ -169,26 +150,14 @@ def generate_selling_strategies(
     spot_price,
     lot_size=1
 ):
-    """
-    Builds defined-risk option selling structures.
-
-    Returns:
-        Bear Call Spread
-        Bull Put Spread
-        Iron Condor
-
-    All calculations use option premiums per unit.
-    No automatic orders are placed.
-    """
-
     result = {
         "status": "success",
         "spot_price": None,
         "strategies": [],
         "warnings": [
-            "Strategies are theoretical calculations, not trade advice.",
-            "Actual brokerage, taxes, slippage and margin are excluded.",
-            "Verify lot size before using per-lot calculations."
+            "Theoretical payoff; not trade advice.",
+            "Brokerage, taxes, slippage and margin are excluded.",
+            "Verify actual contract lot size before trading."
         ]
     }
 
@@ -203,21 +172,15 @@ def generate_selling_strategies(
             raise ValueError("Invalid option quotes")
 
         data = _prepare_chain(chain)
-
         result["spot_price"] = spot_price
 
-        # Select short strikes approximately 1% OTM.
         short_call = _find_contract(
-            data,
-            quotes,
-            "CE",
+            data, quotes, "CE",
             lambda strike: strike >= spot_price * 1.01
         )
 
         short_put = _find_contract(
-            data,
-            quotes,
-            "PE",
+            data, quotes, "PE",
             lambda strike: strike <= spot_price * 0.99
         )
 
@@ -225,11 +188,8 @@ def generate_selling_strategies(
         put_spread = None
 
         if short_call:
-            # Protective CE must have a higher strike.
             long_call = _find_contract(
-                data,
-                quotes,
-                "CE",
+                data, quotes, "CE",
                 lambda strike: strike > short_call["strike"]
             )
 
@@ -244,11 +204,8 @@ def generate_selling_strategies(
                 result["strategies"].append(call_spread)
 
         if short_put:
-            # Protective PE must have a lower strike.
             long_put = _find_contract(
-                data,
-                quotes,
-                "PE",
+                data, quotes, "PE",
                 lambda strike: strike < short_put["strike"]
             )
 
@@ -273,8 +230,8 @@ def generate_selling_strategies(
 
         if not result["strategies"]:
             result["warnings"].append(
-                "No valid hedged selling strategy found. "
-                "Check option chain, premiums and OI."
+                "No valid hedged strategy found. "
+                "Check option chain and premiums."
             )
 
         return result
