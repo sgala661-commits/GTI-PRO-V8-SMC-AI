@@ -5,6 +5,7 @@ from flask import Flask, render_template, jsonify, request
 
 from chart_api import chart_api
 from scanner import run_cash_scan
+from options_live_scanner import run_live_options_scan
 
 
 app = Flask(__name__)
@@ -67,6 +68,34 @@ def cash_scanner_api():
             "status": "error",
             "scanner": "GTI PRO V8 CASH",
             "message": str(error)
+        }), 503
+
+
+# ==========================================
+# GTI PRO V8 - LIVE OPTIONS SCANNER API
+# ==========================================
+
+@app.route("/api/scanner/options", methods=["GET"])
+def options_scanner_api():
+
+    try:
+        result = run_live_options_scan()
+
+        return jsonify({
+            "status": "success",
+            "scanner": "GTI PRO V8 OPTIONS",
+            "underlying": "360ONE",
+            "result": result,
+            "automatic_orders": False
+        })
+
+    except Exception as error:
+
+        return jsonify({
+            "status": "error",
+            "scanner": "GTI PRO V8 OPTIONS",
+            "message": str(error),
+            "automatic_orders": False
         }), 503
 
 
