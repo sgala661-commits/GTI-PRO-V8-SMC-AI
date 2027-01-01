@@ -13,40 +13,37 @@ VOLUME_MULTIPLIER = 1.30
 EARLY_ZONE_PERCENT = 0.35
 
 
-def _normalise_name(value):
+def normalise_name(value):
     value = str(value or "").upper().strip()
-    value = re.sub(r"[^A-Z0-9]", "", value)
-    return value
+    return re.sub(r"[^A-Z0-9]", "", value)
 
 
-def _get_underlying_name(row):
+def get_underlying_symbol(row):
     """
-    Prefer Angel One master 'name' field.
-    Fallback: remove expiry and FUT suffix from futures symbol.
+    Extract stock code from Angel One futures symbol.
+    Example: 360ONE27JAN27FUT -> 360ONE
+    Company full name is only used as fallback.
     """
-    name = row.get("name")
-
-    if name and str(name).strip().lower() not in ("nan", "none"):
-        return str(name).strip().upper()
-
     symbol = str(row.get("symbol", "")).upper().strip()
 
     match = re.match(
-        r"^(.+?)(\d{1,2}[A-Z]{3}\d{2,4})FUT$",
+        r"^(.+?)(\d{1,2}[A-Z]{3}(?:\d{2,4})?)FUT$",
         symbol
     )
 
     if match:
         return match.group(1)
 
+    name = row.get("name")
+
+    if name and str(name).strip().lower() not in ("nan", "none"):
+        return str(name).strip().upper()
+
     return ""
 
 
 def build_fo_stock_universe(master):
-    """
-    Map unique stock F&O underlyings to NSE cash-equity tokens.
-    Index futures are excluded because they do not have -EQ tokens.
-    """
+
     cash = get_cash_universe(master).copy()
 
     cash["base_symbol"] = (
@@ -56,7 +53,7 @@ def build_fo_stock_universe(master):
     )
 
     cash_map = {
-        _normalise_name(row["base_symbol"]): {
+        normalise_name(row["base_symbol"]): {
             "symbol": row["symbol"],
             "token": str(row["token"])
         }
@@ -66,6 +63,7 @@ def build_fo_stock_universe(master):
     exchange = (
         master["exch_seg"].astype(str).str.upper().str.strip()
     )
+
     instrument = (
         master["instrumenttype"].astype(str).str.upper().str.strip()
     )
@@ -78,13 +76,15 @@ def build_fo_stock_universe(master):
     stocks = {}
 
     for _, row in futures.iterrows():
-        underlying = _get_underlying_name(row)
-        key = _normalise_name(underlying)
+
+        underlying = get_underlying_symbol(row)
+        key = normalise_name(underlying)
 
         if not key or key not in cash_map:
             continue
 
         item = cash_map[key]
+
         stocks[item["symbol"]] = {
             "symbol": item["symbol"],
             "token": item["token"],
@@ -97,10 +97,12 @@ def build_fo_stock_universe(master):
     )
 
 
-def _prepare_timeframe(df, timeframe):
+def prepare_timeframe(df, timeframe):
+
     data = df.copy()
 
     if timeframe == "15M":
+
         data = (
             data.set_index("time")
             .resample("15min")
@@ -118,8 +120,10 @@ def _prepare_timeframe(df, timeframe):
     return data
 
 
-def _analyse_candles(df, symbol, timeframe):
+def analyse_candles(df, symbol, timeframe):
+
     if df is None or len(df) < 25:
+
         return {
             "symbol": symbol,
             "timeframe": timeframe,
@@ -127,9 +131,10 @@ def _analyse_candles(df, symbol, timeframe):
             "reason": "Not enough candle data"
         }
 
-    data = _prepare_timeframe(df, timeframe)
+    data = prepare_timeframe(df, timeframe)
 
     if len(data) < 22:
+
         return {
             "symbol": symbol,
             "timeframe": timeframe,
@@ -159,20 +164,46 @@ def _analyse_candles(df, symbol, timeframe):
 
     current = data.iloc[-1]
 
+    required = [
+        current["close"],
+        current["resistance"],
+        current["support"],
+        current["ema20"],
+        current["ema50"]
+    ]
+
+    if any(pd.isna(value) for value in required):
+
+        return {
+            "symbol": symbol,
+            "timeframe": timeframe,
+            "signal": "WAIT",
+            "reason": "Indicator data unavailable"
+        }
+
     price = float(current["close"])
     resistance = float(current["resistance"])
     support = float(current["support"])
     ema20 = float(current["ema20"])
     ema50 = float(current["ema50"])
 
-    avg_volume = float(current["avg_volume"] or 0)
-    volume = float(current["volume"] or 0)
+    avg_value = current["avg_volume"]
+    volume_value = current["volume"]
+
+    avg_volume = (
+        float(avg_value) if pd.notna(avg_value) else 0.0
+    )
+
+    volume = (
+        float(volume_value) if pd.notna(volume_value) else 0.0
+    )
 
     volume_ratio = (
         volume / avg_volume if avg_volume > 0 else 0
     )
 
     if price <= 0 or resistance <= 0 or support <= 0:
+
         return {
             "symbol": symbol,
             "timeframe": timeframe,
@@ -192,59 +223,84 @@ def _analyse_candles(df, symbol, timeframe):
     bearish_trend = ema20 < ema50
 
     signal = "WAIT"
+    confidence = 0
     reasons = []
-    score = 0
 
     # Confirmed breakout
-    if price > resistance and volume_ratio >= VOLUME_MULTIPLIER:
-        if bullish_trend:
-            signal = "CONFIRMED_BREAKOUT"
-            score = 85
-            reasons.append("Price crossed previous resistance")
-            reasons.append("Volume expansion confirmed")
-            reasons.append("EMA20 above EMA50")
+    if (
+        price > resistance
+        and volume_ratio >= VOLUME_MULTIPLIER
+        and bullish_trend
+    ):
+
+        signal = "CONFIRMED_BREAKOUT"
+        confidence = 85
+
+        reasons.extend([
+            "Price crossed previous resistance",
+            "Volume expansion confirmed",
+            "EMA20 above EMA50"
+        ])
 
     # Confirmed breakdown
-    elif price < support and volume_ratio >= VOLUME_MULTIPLIER:
-        if bearish_trend:
-            signal = "CONFIRMED_BREAKDOWN"
-            score = 85
-            reasons.append("Price crossed previous support")
-            reasons.append("Volume expansion confirmed")
-            reasons.append("EMA20 below EMA50")
+    elif (
+        price < support
+        and volume_ratio >= VOLUME_MULTIPLIER
+        and bearish_trend
+    ):
 
-    # Early breakout: price approaching resistance
+        signal = "CONFIRMED_BREAKDOWN"
+        confidence = 85
+
+        reasons.extend([
+            "Price crossed previous support",
+            "Volume expansion confirmed",
+            "EMA20 below EMA50"
+        ])
+
+    # Early breakout
     elif (
         0 <= distance_resistance <= EARLY_ZONE_PERCENT
         and volume_ratio >= 1.0
         and bullish_trend
     ):
-        signal = "EARLY_BREAKOUT"
-        score = 70
-        reasons.append("Price is near previous resistance")
-        reasons.append("Volume is above average")
-        reasons.append("Bullish EMA trend")
 
-    # Early breakdown: price approaching support
+        signal = "EARLY_BREAKOUT"
+        confidence = 70
+
+        reasons.extend([
+            "Price is near previous resistance",
+            "Volume is above average",
+            "Bullish EMA trend"
+        ])
+
+    # Early breakdown
     elif (
         0 <= distance_support <= EARLY_ZONE_PERCENT
         and volume_ratio >= 1.0
         and bearish_trend
     ):
+
         signal = "EARLY_BREAKDOWN"
-        score = 70
-        reasons.append("Price is near previous support")
-        reasons.append("Volume is above average")
-        reasons.append("Bearish EMA trend")
+        confidence = 70
+
+        reasons.extend([
+            "Price is near previous support",
+            "Volume is above average",
+            "Bearish EMA trend"
+        ])
 
     else:
-        reasons.append("No qualifying breakout or breakdown setup")
+
+        reasons.append(
+            "No qualifying breakout or breakdown setup"
+        )
 
     return {
         "symbol": symbol,
         "timeframe": timeframe,
         "signal": signal,
-        "confidence": score,
+        "confidence": confidence,
         "price": round(price, 2),
         "resistance": round(resistance, 2),
         "support": round(support, 2),
@@ -264,10 +320,6 @@ def _analyse_candles(df, symbol, timeframe):
 
 
 def run_fo_breakout_scan(batch=0, batch_size=BATCH_SIZE):
-    """
-    Scan one batch of F&O stock underlyings.
-    batch=0 scans first batch, batch=1 scans next batch, etc.
-    """
 
     batch = max(0, int(batch))
     batch_size = max(1, min(int(batch_size), BATCH_SIZE))
@@ -276,12 +328,14 @@ def run_fo_breakout_scan(batch=0, batch_size=BATCH_SIZE):
     stocks = build_fo_stock_universe(master)
 
     total = len(stocks)
+
     start = batch * batch_size
     end = start + batch_size
 
     selected = stocks[start:end]
 
     if not selected:
+
         return {
             "status": "success",
             "scanner": "GTI PRO V8 F&O EARLY SCANNER",
@@ -290,6 +344,7 @@ def run_fo_breakout_scan(batch=0, batch_size=BATCH_SIZE):
             "batch": batch,
             "batch_size": batch_size,
             "results": [],
+            "signals": [],
             "errors": []
         }
 
@@ -299,10 +354,12 @@ def run_fo_breakout_scan(batch=0, batch_size=BATCH_SIZE):
     errors = []
 
     for stock in selected:
+
         symbol = stock["symbol"]
         token = stock["token"]
 
         try:
+
             candles = get_historical_candles(
                 client=client,
                 symbol_token=token,
@@ -311,11 +368,11 @@ def run_fo_breakout_scan(batch=0, batch_size=BATCH_SIZE):
                 exchange="NSE"
             )
 
-            five_minute = _analyse_candles(
+            five_minute = analyse_candles(
                 candles, symbol, "5M"
             )
 
-            fifteen_minute = _analyse_candles(
+            fifteen_minute = analyse_candles(
                 candles, symbol, "15M"
             )
 
@@ -323,6 +380,7 @@ def run_fo_breakout_scan(batch=0, batch_size=BATCH_SIZE):
             results.append(fifteen_minute)
 
         except Exception as exc:
+
             errors.append({
                 "symbol": symbol,
                 "error": str(exc)
@@ -352,6 +410,7 @@ def run_fo_breakout_scan(batch=0, batch_size=BATCH_SIZE):
 
 
 if __name__ == "__main__":
+
     import json
 
     output = run_fo_breakout_scan(batch=0)
