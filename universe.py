@@ -38,6 +38,7 @@ def get_cash_universe(master):
 
     cash = cash[["symbol", "token"]]
     cash = cash.drop_duplicates(subset=["symbol"])
+
     return cash.sort_values("symbol").reset_index(drop=True)
 
 
@@ -60,6 +61,7 @@ def get_fo_universe(master):
 
     fo = fo[["symbol", "token", "instrumenttype"]]
     fo = fo.drop_duplicates(subset=["symbol", "token"])
+
     return fo.sort_values("symbol").reset_index(drop=True)
 
 
@@ -70,6 +72,7 @@ def get_options_universe(master):
         "exch_seg", "symbol", "token",
         "instrumenttype", "expiry", "strike"
     ]
+
     if not all(col in df.columns for col in required):
         raise ValueError("Options master columns are missing")
 
@@ -84,11 +87,30 @@ def get_options_universe(master):
         ~symbol.str.contains("NSETEST|NFO_TEST", regex=True)
     ].copy()
 
-    options = options[
-        ["symbol", "token", "instrumenttype", "expiry", "strike"]
-    ]
+    # Preserve actual contract lot size from Angel One master.
+    lot_column = None
 
-    options["option_type"] = options["symbol"].str[-2:]
+    for column in ["lotsize", "lot_size", "lotSize", "market_lot"]:
+        if column in options.columns:
+            lot_column = column
+            break
+
+    if lot_column:
+        options["lot_size"] = pd.to_numeric(
+            options[lot_column], errors="coerce"
+        )
+    else:
+        options["lot_size"] = float("nan")
+
+    options = options[
+        [
+            "symbol", "token", "instrumenttype",
+            "expiry", "strike", "option_type"
+        ]
+    ] if "option_type" in options.columns else options
+
+    options["option_type"] = symbol.loc[options.index].str[-2:]
+
     options["strike"] = pd.to_numeric(
         options["strike"], errors="coerce"
     )
@@ -132,5 +154,12 @@ if __name__ == "__main__":
     print("\nFutures samples:")
     print(universe["fo"].head(5).to_string(index=False))
 
-    print("\nOptions samples:")
-    print(universe["options"].head(10).to_string(index=False))
+    print("\nOptions samples with lot size:")
+    print(
+        universe["options"][
+            ["symbol", "token", "strike", "option_type", "lot_size"]
+        ].head(10).to_string(index=False)
+    )
+
+    print("\nLot size available:",
+          universe["options"]["lot_size"].notna().sum())
