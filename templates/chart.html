@@ -2,132 +2,187 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 
-    <title>GTI PRO V8 SMC AI</title>
+<title>GTI PRO V8 SMC AI</title>
 
-    <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 
-    <style>
-        * {
-            box-sizing: border-box;
-        }
+<style>
+* { box-sizing: border-box; }
 
-        body {
-            margin: 0;
-            padding: 12px;
-            background: #101820;
-            color: #ffffff;
-            font-family: Arial, sans-serif;
-        }
+body {
+    margin: 0;
+    padding: 12px;
+    background: #101820;
+    color: white;
+    font-family: Arial, sans-serif;
+}
 
-        h2 {
-            color: #00E5FF;
-            margin: 8px 0 15px;
-        }
+h2 {
+    color: #00E5FF;
+    margin: 8px 0 15px;
+}
 
-        .controls {
-            display: flex;
-            gap: 10px;
-            flex-wrap: wrap;
-            margin-bottom: 12px;
-        }
+h3 {
+    color: #00E5FF;
+    margin-top: 8px;
+}
 
-        select, button {
-            padding: 12px;
-            border-radius: 6px;
-            border: 1px solid #455A64;
-            font-size: 14px;
-        }
+.controls {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
 
-        select {
-            background: #1B2836;
-            color: white;
-        }
+select, button {
+    padding: 12px;
+    border-radius: 6px;
+    border: 1px solid #455A64;
+    font-size: 14px;
+}
 
-        button {
-            background: #00897B;
-            color: white;
-            cursor: pointer;
-        }
+select {
+    background: #1B2836;
+    color: white;
+}
 
-        button:disabled {
-            opacity: 0.5;
-        }
+button {
+    background: #00897B;
+    color: white;
+    cursor: pointer;
+}
 
-        #status {
-            padding: 12px;
-            margin-bottom: 12px;
-            border-radius: 6px;
-            background: #1B2836;
-            font-size: 13px;
-            line-height: 1.7;
-            overflow-wrap: anywhere;
-        }
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
 
-        #chartWrapper {
-            width: 100%;
-            height: 440px;
-            position: relative;
-        }
+#status, #scannerStatus {
+    padding: 12px;
+    margin-bottom: 12px;
+    border-radius: 6px;
+    background: #1B2836;
+    font-size: 13px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
 
-        #chart {
-            width: 100%;
-            height: 100%;
-        }
+#chartWrapper {
+    width: 100%;
+    height: 440px;
+    position: relative;
+}
 
-        #markerInfo {
-            margin-top: 12px;
-            padding: 12px;
-            background: #1B2836;
-            border: 1px solid #455A64;
-            border-radius: 6px;
-            font-size: 13px;
-            line-height: 1.8;
-            overflow-wrap: anywhere;
-        }
+#chart {
+    width: 100%;
+    height: 100%;
+}
 
-        .info-title {
-            color: #00E5FF;
-            font-weight: bold;
-            margin-bottom: 5px;
-        }
+#markerInfo {
+    margin-top: 12px;
+    padding: 12px;
+    background: #1B2836;
+    border: 1px solid #455A64;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+}
 
-        .legend {
-            display: flex;
-            gap: 12px;
-            flex-wrap: wrap;
-            margin: 12px 0;
-            font-size: 12px;
-        }
+.info-title {
+    color: #00E5FF;
+    font-weight: bold;
+    margin-bottom: 5px;
+}
 
-        .green {
-            color: #00E676;
-        }
+.legend {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 12px 0;
+    font-size: 12px;
+}
 
-        .red {
-            color: #FF5252;
-        }
+.green { color: #00E676; }
+.red { color: #FF5252; }
+.blue { color: #00E5FF; }
+.orange { color: #FF9800; }
 
-        .blue {
-            color: #00E5FF;
-        }
+.scanner-section {
+    margin-top: 24px;
+    padding: 14px;
+    background: #162330;
+    border: 1px solid #455A64;
+    border-radius: 8px;
+}
 
-        .orange {
-            color: #FF9800;
-        }
+.scanner-note {
+    color: #B0BEC5;
+    font-size: 12px;
+    line-height: 1.6;
+    margin-bottom: 12px;
+}
 
-        @media(max-width: 600px) {
-            #chartWrapper {
-                height: 390px;
-            }
+.table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
 
-            select, button {
-                flex: 1;
-            }
-        }
-    </style>
+table {
+    width: 100%;
+    min-width: 850px;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+th, td {
+    padding: 11px 8px;
+    border-bottom: 1px solid #344654;
+    text-align: center;
+    white-space: nowrap;
+}
+
+th {
+    background: #223343;
+    color: #00E5FF;
+}
+
+.buy {
+    color: #00E676;
+    font-weight: bold;
+}
+
+.sell {
+    color: #FF5252;
+    font-weight: bold;
+}
+
+.wait {
+    color: #FFD740;
+    font-weight: bold;
+}
+
+.error {
+    color: #FF5252;
+}
+
+#scannerSummary {
+    margin: 12px 0;
+    padding: 10px;
+    background: #1B2836;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.8;
+}
+
+@media(max-width: 600px) {
+    #chartWrapper { height: 390px; }
+    select, button { flex: 1; }
+}
+</style>
 </head>
 
 <body>
@@ -135,21 +190,15 @@
 <h2>GTI PRO V8 SMC AI</h2>
 
 <div class="controls">
-
     <select id="timeframeSelect">
         <option value="5M">5 Minute</option>
         <option value="15M">15 Minute</option>
     </select>
 
-    <button id="refreshButton">
-        Refresh Chart
-    </button>
-
+    <button id="refreshButton">Refresh Chart</button>
 </div>
 
-<div id="status">
-    Connecting to Angel One...
-</div>
+<div id="status">Connecting to Angel One...</div>
 
 <div class="legend">
     <span class="blue">EMA 20</span>
@@ -166,6 +215,74 @@
     <div class="info-title">SMC INFORMATION</div>
     Tap any candle to view details.
 </div>
+
+<!-- =================================
+     CASH SCANNER SECTION
+================================== -->
+
+<div class="scanner-section">
+
+    <h3>GTI PRO V8 - CASH SCANNER</h3>
+
+    <div class="scanner-note">
+        Live NSE Cash Equity Scanner.
+        Scanner ideas only. No automatic orders are placed.
+    </div>
+
+    <div class="controls">
+
+        <select id="cashTimeframe">
+            <option value="5M">5 Minute Scanner</option>
+            <option value="15M">15 Minute Scanner</option>
+        </select>
+
+        <select id="cashLimit">
+            <option value="2">Scan 2 Stocks</option>
+            <option value="3">Scan 3 Stocks</option>
+            <option value="5">Scan 5 Stocks</option>
+        </select>
+
+        <button id="scanButton">SCAN NOW</button>
+
+    </div>
+
+    <div id="scannerStatus">
+        Scanner ready. Press SCAN NOW to start.
+    </div>
+
+    <div id="scannerSummary">
+        Scanned: 0 | BUY: 0 | SELL: 0 | WAIT: 0
+    </div>
+
+    <div class="table-wrap">
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Symbol</th>
+                    <th>Signal</th>
+                    <th>Score</th>
+                    <th>Price</th>
+                    <th>Entry</th>
+                    <th>Stop Loss</th>
+                    <th>Target</th>
+                    <th>RSI</th>
+                    <th>VWAP</th>
+                    <th>Volume Ratio</th>
+                </tr>
+            </thead>
+
+            <tbody id="scannerBody">
+                <tr>
+                    <td colspan="10">No scan results yet.</td>
+                </tr>
+            </tbody>
+        </table>
+
+    </div>
+
+</div>
+
 
 <script>
 "use strict";
@@ -186,18 +303,33 @@ const timeframeSelect =
 const refreshButton =
     document.getElementById("refreshButton");
 
+const cashTimeframe =
+    document.getElementById("cashTimeframe");
+
+const cashLimit =
+    document.getElementById("cashLimit");
+
+const scanButton =
+    document.getElementById("scanButton");
+
+const scannerStatus =
+    document.getElementById("scannerStatus");
+
+const scannerSummary =
+    document.getElementById("scannerSummary");
+
+const scannerBody =
+    document.getElementById("scannerBody");
+
 
 // =====================================
 // CHECK CHART LIBRARY
 // =====================================
 
 if (typeof LightweightCharts === "undefined") {
-
     statusBox.innerText =
-        "ERROR: Chart library could not load. Check internet connection.";
-
+        "ERROR: Chart library could not load.";
     throw new Error("LightweightCharts library not loaded");
-
 }
 
 
@@ -211,19 +343,13 @@ const chart = LightweightCharts.createChart(container, {
     height: wrapper.clientHeight,
 
     layout: {
-        background: {
-            color: "#101820"
-        },
+        background: { color: "#101820" },
         textColor: "#D9E1F2"
     },
 
     grid: {
-        vertLines: {
-            color: "#263442"
-        },
-        horzLines: {
-            color: "#263442"
-        }
+        vertLines: { color: "#263442" },
+        horzLines: { color: "#263442" }
     },
 
     rightPriceScale: {
@@ -242,7 +368,6 @@ const chart = LightweightCharts.createChart(container, {
 
     handleScroll: true,
     handleScale: true
-
 });
 
 
@@ -251,16 +376,12 @@ const chart = LightweightCharts.createChart(container, {
 // =====================================
 
 const candles = chart.addCandlestickSeries({
-
     upColor: "#00C853",
     downColor: "#FF5252",
-
     borderUpColor: "#00C853",
     borderDownColor: "#FF5252",
-
     wickUpColor: "#00C853",
     wickDownColor: "#FF5252"
-
 });
 
 
@@ -269,14 +390,11 @@ const candles = chart.addCandlestickSeries({
 // =====================================
 
 const ema20 = chart.addLineSeries({
-
     color: "#00E5FF",
     lineWidth: 2,
     title: "EMA 20",
-
     lastValueVisible: false,
     priceLineVisible: false
-
 });
 
 
@@ -285,14 +403,11 @@ const ema20 = chart.addLineSeries({
 // =====================================
 
 const ema50 = chart.addLineSeries({
-
     color: "#FF9800",
     lineWidth: 2,
     title: "EMA 50",
-
     lastValueVisible: false,
     priceLineVisible: false
-
 });
 
 
@@ -302,6 +417,7 @@ const ema50 = chart.addLineSeries({
 
 let lastCandles = [];
 let lastOverlays = {};
+let lastVolumeData = [];
 
 let chartLoaded = false;
 let requestNumber = 0;
@@ -316,22 +432,16 @@ function showInfo(title, lines) {
     markerInfo.replaceChildren();
 
     const heading = document.createElement("div");
-
     heading.className = "info-title";
     heading.textContent = title;
 
     markerInfo.appendChild(heading);
 
     lines.forEach(function(line) {
-
         const row = document.createElement("div");
-
         row.textContent = line;
-
         markerInfo.appendChild(row);
-
     });
-
 }
 
 
@@ -348,7 +458,6 @@ function formatPrice(value) {
     }
 
     return number.toFixed(2);
-
 }
 
 
@@ -359,7 +468,6 @@ function formatPrice(value) {
 function buildMarkers(overlays, data) {
 
     const groups = new Map();
-
     const details = {};
 
     function addEvent(item, label, bullish) {
@@ -392,9 +500,7 @@ function buildMarkers(overlays, data) {
         groups.get(index).push({
             bullish: bullish
         });
-
     }
-
 
     (overlays.structure || []).forEach(function(item) {
 
@@ -405,14 +511,11 @@ function buildMarkers(overlays, data) {
             type.includes("CHOCH") ? "CHoCH" : "BOS",
             type.includes("BULLISH")
         );
-
     });
-
 
     (overlays.liquidity_sweeps || []).forEach(function(item) {
 
         const type = String(item.type || "").toUpperCase();
-
         const bullish = type.includes("SELL_SIDE");
 
         addEvent(
@@ -420,9 +523,7 @@ function buildMarkers(overlays, data) {
             bullish ? "SSL" : "BSL",
             bullish
         );
-
     });
-
 
     const markers = [];
 
@@ -442,44 +543,35 @@ function buildMarkers(overlays, data) {
                 }
             ).length;
 
-            const bearishCount =
-                events.length - bullishCount;
+            const bearishCount = events.length - bullishCount;
 
             let position = "aboveBar";
             let color = "#FFD740";
             let shape = "circle";
 
             if (bullishCount > bearishCount) {
-
                 position = "belowBar";
                 color = "#00E676";
                 shape = "arrowUp";
-
             } else if (bearishCount > bullishCount) {
-
                 position = "aboveBar";
                 color = "#FF5252";
                 shape = "arrowDown";
-
             }
 
             markers.push({
-
                 time: data[index].time,
                 position: position,
                 color: color,
                 shape: shape,
                 text: ""
-
             });
-
         });
 
     return {
         markers: markers,
         details: details
     };
-
 }
 
 
@@ -492,16 +584,13 @@ async function loadChart() {
     const thisRequest = ++requestNumber;
 
     refreshButton.disabled = true;
-
-    statusBox.innerText =
-        "Loading Angel One market data...";
+    statusBox.innerText = "Loading Angel One market data...";
 
     try {
 
         const timeframe = timeframeSelect.value;
 
-        const url =
-            "/api/chart?timeframe=" +
+        const url = "/api/chart?timeframe=" +
             encodeURIComponent(timeframe);
 
         const response = await fetch(url, {
@@ -516,32 +605,23 @@ async function loadChart() {
         }
 
         if (!response.ok) {
-
             throw new Error(
                 data.message || "API Error: " + response.status
             );
-
         }
 
         if (data.status !== "success") {
-
             throw new Error(
                 data.message || "Angel One API failed"
             );
-
         }
 
         if (
             !Array.isArray(data.candles) ||
             data.candles.length === 0
         ) {
-
             throw new Error("No candle data received");
-
         }
-
-
-        // VALIDATE CANDLES
 
         const validCandles = data.candles.filter(function(item) {
 
@@ -556,26 +636,17 @@ async function loadChart() {
         }).map(function(item) {
 
             return {
-
                 time: Number(item.time),
                 open: Number(item.open),
                 high: Number(item.high),
                 low: Number(item.low),
                 close: Number(item.close)
-
             };
-
         });
 
-
         if (validCandles.length === 0) {
-
             throw new Error("Invalid OHLC candle data");
-
         }
-
-
-        // SORT AND REMOVE DUPLICATE TIMES
 
         const candleMap = new Map();
 
@@ -588,15 +659,8 @@ async function loadChart() {
                 return a.time - b.time;
             });
 
-
-        // SET CANDLE DATA
-
         candles.setData(cleanCandles);
-
         lastCandles = cleanCandles;
-
-
-        // SET EMA DATA
 
         const ema20Data = [];
         const ema50Data = [];
@@ -614,12 +678,10 @@ async function loadChart() {
                 item.EMA_20 !== undefined &&
                 Number.isFinite(Number(item.EMA_20))
             ) {
-
                 ema20Data.push({
                     time: time,
                     value: Number(item.EMA_20)
                 });
-
             }
 
             if (
@@ -627,21 +689,15 @@ async function loadChart() {
                 item.EMA_50 !== undefined &&
                 Number.isFinite(Number(item.EMA_50))
             ) {
-
                 ema50Data.push({
                     time: time,
                     value: Number(item.EMA_50)
                 });
-
             }
-
         });
 
         ema20.setData(ema20Data);
         ema50.setData(ema50Data);
-
-
-        // SMC OVERLAYS
 
         lastOverlays = data.overlays || {};
 
@@ -654,21 +710,17 @@ async function loadChart() {
 
         window.gtiMarkerDetails = markerResult.details;
 
+        lastVolumeData = data.volume || data.volumes || [];
 
-        // FIT CHART
+        window.gtiVolumeData = lastVolumeData;
 
         chart.timeScale().fitContent();
-
         chartLoaded = true;
-
-
-        // SIGNAL
 
         const signal =
             data.signal && data.signal.signal
                 ? data.signal.signal
                 : "NO SIGNAL";
-
 
         statusBox.innerText =
             "Status: LIVE DATA" +
@@ -677,7 +729,6 @@ async function loadChart() {
             " | Timeframe: " + timeframe +
             " | Signal: " + signal +
             " | Candles: " + cleanCandles.length;
-
 
         showInfo(
             "GTI PRO V8 MARKET INFORMATION",
@@ -691,7 +742,6 @@ async function loadChart() {
                 "Live chart loaded successfully."
             ]
         );
-
 
     } catch (error) {
 
@@ -711,7 +761,6 @@ async function loadChart() {
                     "Please check Angel One API and Render logs."
                 ]
             );
-
         }
 
     } finally {
@@ -719,9 +768,7 @@ async function loadChart() {
         if (thisRequest === requestNumber) {
             refreshButton.disabled = false;
         }
-
     }
-
 }
 
 
@@ -736,9 +783,7 @@ chart.subscribeClick(function(param) {
     }
 
     const candle = lastCandles.find(function(item) {
-
         return item.time === Number(param.time);
-
     });
 
     if (!candle) {
@@ -746,35 +791,22 @@ chart.subscribeClick(function(param) {
     }
 
     const lines = [
-
         "Date / Time: " +
         new Date(candle.time * 1000).toLocaleString("en-IN"),
 
         "Open: " + formatPrice(candle.open),
-
         "High: " + formatPrice(candle.high),
-
         "Low: " + formatPrice(candle.low),
-
         "Close: " + formatPrice(candle.close)
-
     ];
 
-
-    // VOLUME
-
-    const volume = (window.gtiVolumeData || []).find(
-        function(item) {
-            return Number(item.time) === candle.time;
-        }
-    );
+    const volume = lastVolumeData.find(function(item) {
+        return Number(item.time) === candle.time;
+    });
 
     if (volume) {
         lines.push("Volume: " + volume.volume);
     }
-
-
-    // SMC EVENTS
 
     const events =
         window.gtiMarkerDetails &&
@@ -795,36 +827,24 @@ chart.subscribeClick(function(param) {
             );
 
             if (event.item.price !== undefined) {
-
                 lines.push(
                     "Price: " + formatPrice(event.item.price)
                 );
-
             }
-
         });
 
     } else {
-
         lines.push("");
         lines.push("No BOS / CHoCH / liquidity event on this candle.");
-
     }
 
-
-    // FVG AND ORDER BLOCK
+    const candleIndex = lastCandles.indexOf(candle);
 
     const zones = [
-
         ...(lastOverlays.fair_value_gaps || []),
-
         ...(lastOverlays.order_blocks || [])
-
     ].filter(function(zone) {
-
-        return Number(zone.index) ===
-            lastCandles.indexOf(candle);
-
+        return Number(zone.index) === candleIndex;
     });
 
     if (zones.length) {
@@ -834,9 +854,7 @@ chart.subscribeClick(function(param) {
 
         zones.forEach(function(zone) {
 
-            lines.push(
-                String(zone.type || "ZONE")
-            );
+            lines.push(String(zone.type || "ZONE"));
 
             lines.push(
                 "High: " + formatPrice(zone.high) +
@@ -847,101 +865,60 @@ chart.subscribeClick(function(param) {
                 "Status: " +
                 (zone.mitigated ? "MITIGATED" : "ACTIVE")
             );
-
         });
-
     }
 
     showInfo("CANDLE / SMC DETAILS", lines);
-
 });
 
 
 // =====================================
-// TIMEFRAME CHANGE
+// CASH SCANNER HELPERS
 // =====================================
 
-timeframeSelect.addEventListener("change", function() {
+function safeNumber(value) {
 
-    loadChart();
+    const number = Number(value);
 
-});
-
-
-// =====================================
-// REFRESH BUTTON
-// =====================================
-
-refreshButton.addEventListener("click", function() {
-
-    loadChart();
-
-});
-
-
-// =====================================
-// RESPONSIVE CHART
-// =====================================
-
-function resizeChart() {
-
-    const width = wrapper.clientWidth;
-    const height = wrapper.clientHeight;
-
-    if (width > 0 && height > 0) {
-
-        chart.resize(width, height);
-
-    }
-
+    return Number.isFinite(number)
+        ? number.toFixed(2)
+        : "-";
 }
 
-if (typeof ResizeObserver !== "undefined") {
+function createCell(row, value, className) {
 
-    const resizeObserver = new ResizeObserver(function() {
+    const cell = document.createElement("td");
+    cell.textContent = value === null || value === undefined
+        ? "-"
+        : String(value);
 
-        resizeChart();
+    if (className) {
+        cell.className = className;
+    }
 
-    });
-
-    resizeObserver.observe(wrapper);
-
-} else {
-
-    window.addEventListener("resize", resizeChart);
-
+    row.appendChild(cell);
 }
 
 
 // =====================================
-// STORE VOLUME DATA
+// RUN CASH SCANNER
 // =====================================
 
-const originalLoadChart = loadChart;
+async function runCashScanner() {
 
+    scanButton.disabled = true;
 
-// =====================================
-// START APPLICATION
-// =====================================
+    scannerStatus.textContent =
+        "Scanning NSE cash stocks. Please wait...";
 
-loadChart();
+    scannerBody.replaceChildren();
 
+    const timeframe = cashTimeframe.value;
+    const limit = cashLimit.value;
 
-// =====================================
-// AUTOMATIC REFRESH
-// =====================================
+    try {
 
-// Refresh after 2 minutes to reduce API requests.
-
-setInterval(function() {
-
-    if (!document.hidden) {
-        loadChart();
-    }
-
-}, 120000);
-
-</script>
-
-</body>
-</html>
+        const url =
+            "/api/scanner/cash?limit=" +
+            encodeURIComponent(limit) +
+            "
