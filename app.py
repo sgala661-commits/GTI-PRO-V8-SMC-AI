@@ -1,4 +1,3 @@
-
 import os
 
 from flask import Flask, render_template, jsonify, request
@@ -8,10 +7,7 @@ from scanner import run_cash_scan
 from options_live_scanner import run_live_options_scan
 from fo_breakout_scanner import run_fo_breakout_scan
 
-
 app = Flask(__name__)
-
-# Register Live Chart API
 app.register_blueprint(chart_api)
 
 
@@ -22,13 +18,14 @@ def home():
 
 @app.route("/health")
 def health():
-    return {
-        "status": "GTI PRO V8 is running"
-    }
+    return jsonify({
+        "status": "GTI PRO V8 is running",
+        "automatic_orders": False
+    })
 
 
 # ==========================================
-# CASH SCANNER API
+# CASH SCANNER
 # ==========================================
 
 @app.route("/api/scanner/cash", methods=["GET"])
@@ -61,7 +58,6 @@ def cash_scanner_api():
         return jsonify(result)
 
     except Exception as error:
-
         return jsonify({
             "status": "error",
             "scanner": "GTI PRO V8 CASH",
@@ -70,25 +66,31 @@ def cash_scanner_api():
 
 
 # ==========================================
-# LIVE OPTIONS SCANNER API
+# MULTI-STOCK OPTIONS SCANNER
 # ==========================================
 
 @app.route("/api/scanner/options", methods=["GET"])
 def options_scanner_api():
 
     try:
-        result = run_live_options_scan()
+        batch = int(request.args.get("batch", "0"))
+
+        if batch < 0:
+            return jsonify({
+                "status": "error",
+                "message": "Batch cannot be negative"
+            }), 400
+
+        result = run_live_options_scan(batch=batch)
 
         return jsonify({
             "status": "success",
-            "scanner": "GTI PRO V8 OPTIONS",
-            "underlying": "360ONE",
+            "scanner": "GTI PRO V8 MULTI STOCK OPTIONS",
             "result": result,
             "automatic_orders": False
         })
 
     except Exception as error:
-
         return jsonify({
             "status": "error",
             "scanner": "GTI PRO V8 OPTIONS",
@@ -98,7 +100,7 @@ def options_scanner_api():
 
 
 # ==========================================
-# ALL F&O STOCK EARLY BREAKOUT SCANNER
+# ALL F&O EARLY BREAKOUT / BREAKDOWN
 # ==========================================
 
 @app.route("/api/scanner/fo-breakout", methods=["GET"])
@@ -113,14 +115,11 @@ def fo_breakout_scanner_api():
                 "message": "Batch cannot be negative"
             }), 400
 
-        result = run_fo_breakout_scan(
-            batch=batch
-        )
+        result = run_fo_breakout_scan(batch=batch)
 
         return jsonify(result)
 
     except Exception as error:
-
         return jsonify({
             "status": "error",
             "scanner": "GTI PRO V8 F&O EARLY SCANNER",
@@ -135,9 +134,7 @@ def fo_breakout_scanner_api():
 
 if __name__ == "__main__":
 
-    port = int(
-        os.environ.get("PORT", 5000)
-    )
+    port = int(os.environ.get("PORT", 5000))
 
     app.run(
         host="0.0.0.0",
