@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -5,75 +6,96 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GTI PRO V8 SMC AI</title>
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+
 <style>
-:root{color-scheme:dark}*{box-sizing:border-box}
-body{margin:0;padding:14px;background:#101820;color:#e8eef4;font-family:Arial,sans-serif}
-.wrap{max-width:1400px;margin:auto}h1{font-size:22px;color:#00e5ff}
-.panel{background:#172530;border:1px solid #304453;border-radius:10px;padding:14px;margin:12px 0;overflow:hidden}
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;padding:12px;background:#101820;color:#e8eef4;font-family:Arial,sans-serif}
+.wrap{max-width:1400px;margin:auto}
+h1{font-size:23px;color:#00e5ff}
 h2{font-size:18px;color:#8eeaff;margin:0 0 12px}
+h3{color:#8eeaff}
+.panel{background:#172530;border:1px solid #304453;border-radius:10px;padding:14px;margin:12px 0;overflow:hidden}
 .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
-button,select{background:#263b4a;color:white;border:1px solid #587184;border-radius:6px;padding:9px 12px;font-size:14px}
-button{background:#006b80;border:0;font-weight:bold}button:disabled{opacity:.5}
-#chart{height:420px;width:100%}.status{font-size:13px;color:#b8c9d6;margin:8px 0}
-.muted{color:#a9bac7;font-size:12px}.stats{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
-.stats span,.metric{background:#203441;padding:9px;border-radius:6px;font-size:13px}
-.tablewrap{width:100%;overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:850px;font-size:12px}
+button,select{background:#263b4a;color:white;border:1px solid #587184;border-radius:6px;padding:10px;font-size:14px}
+button{background:#006b80;border:0;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5}
+#chart{height:420px;width:100%}
+.status{font-size:13px;color:#b8c9d6;margin:10px 0}
+.muted{color:#a9bac7;font-size:12px}
+.stats,.grid{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.stats span,.metric{background:#203441;padding:10px;border-radius:6px;font-size:13px}
+.metric small{display:block;color:#a9bac7}
+.metric strong{display:block;margin-top:5px;font-size:16px}
+.tablewrap{width:100%;overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:800px;font-size:12px}
 th,td{padding:9px 8px;border-bottom:1px solid #344957;text-align:left;vertical-align:top}
-th{color:#8eeaff;background:#203441}.buy,.good{color:#00e676;font-weight:bold}
-.sell,.bad{color:#ff7777;font-weight:bold}.wait,.warning{color:#ffd166;font-weight:bold}
-.reason{min-width:180px;white-space:normal}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
-.metric small{display:block;color:#9eb1bf}.metric strong{display:block;margin-top:5px;font-size:16px}
+th{color:#8eeaff;background:#203441}
+.buy{color:#00e676;font-weight:bold}
+.sell{color:#ff7777;font-weight:bold}
+.wait{color:#ffd166;font-weight:bold}
+.reason{min-width:180px;white-space:normal}
+.progress{height:12px;background:#263b4a;border-radius:8px;overflow:hidden;margin:10px 0}
+.progressbar{height:100%;background:#00e5ff;width:0%;transition:width .3s}
 </style>
 </head>
+
 <body>
 <div class="wrap">
-<h1>GTI PRO V8 SMC AI — LIVE MARKET SCANNER</h1>
+
+<h1>GTI PRO V8 SMC AI</h1>
+<p class="muted">Live Chart | Cash | F&O | Multi-Stock Options</p>
 
 <section class="panel">
 <h2>Live Chart — 360ONE</h2>
+
 <div class="controls">
-<label>Timeframe</label>
 <select id="timeframeSelect">
 <option value="FIVE_MINUTE">5 Minute</option>
 <option value="FIFTEEN_MINUTE">15 Minute</option>
 </select>
 <button id="refreshButton">Refresh Chart</button>
 </div>
+
 <div id="statusBox" class="status">Loading chart...</div>
 <div id="chart"></div>
-<div id="markerInfo" class="status">Tap a candle to view OHLC values.</div>
+<div id="markerInfo" class="status">Tap a candle for OHLC.</div>
 </section>
 
 <section class="panel">
 <h2>Smart Money Concepts</h2>
-<div id="smcInfo" class="status">SMC data will appear after chart loads.</div>
+<div id="smcInfo" class="status">Loading SMC information...</div>
 </section>
 
 <section class="panel">
 <h2>NSE Cash Scanner</h2>
+
 <div class="controls">
-<label>Timeframe</label>
 <select id="cashTimeframe">
 <option value="5M">5M</option>
 <option value="15M">15M</option>
 </select>
-<label>Stocks</label>
+
 <select id="cashLimit">
 <option value="2">2</option>
 <option value="3">3</option>
 <option value="5" selected>5</option>
 </select>
+
 <button id="scanButton">Scan Cash Stocks</button>
 </div>
-<div id="scannerStatus" class="status">Press Scan Cash Stocks to start.</div>
+
+<div id="scannerStatus" class="status">Ready</div>
 <div id="scannerSummary" class="stats"></div>
+
 <div class="tablewrap">
 <table>
 <thead>
 <tr>
-<th>Symbol</th><th>Signal</th><th>Score</th><th>Price</th>
-<th>Entry</th><th>SL</th><th>Target</th><th>RSI</th>
-<th>VWAP</th><th>Vol Ratio</th><th>Reason</th>
+<th>Symbol</th><th>Signal</th><th>Score</th>
+<th>Price</th><th>Entry</th><th>SL</th>
+<th>Target</th><th>RSI</th><th>VWAP</th>
+<th>Volume Ratio</th><th>Reason</th>
 </tr>
 </thead>
 <tbody id="scannerBody"></tbody>
@@ -82,27 +104,29 @@ th{color:#8eeaff;background:#203441}.buy,.good{color:#00e676;font-weight:bold}
 </section>
 
 <section class="panel">
-<h2>All F&amp;O Stocks — Early Breakout / Breakdown Scanner</h2>
+<h2>All F&O — Breakout / Breakdown</h2>
+
 <p class="muted">
-All NSE stock F&amp;O underlyings are scanned in automatic batches of 15.
-Both 5M and 15M are checked. Only breakout/breakdown signals are displayed.
-Index futures excluded. No automatic orders.
+All F&O stock batches. 5M and 15M scanner.
+No automatic orders.
 </p>
+
 <div class="controls">
-<button id="foScanButton">Scan All F&amp;O Stocks</button>
-<button id="foNextButton" disabled>Resume Remaining Stocks</button>
+<button id="foScanButton">Scan All F&O Stocks</button>
+<button id="foNextButton" disabled>Resume F&O Scan</button>
 </div>
-<div id="foStatus" class="status">
-Press Scan All F&amp;O Stocks to scan the complete F&amp;O universe.
-</div>
+
+<div id="foStatus" class="status">Ready</div>
 <div id="foSummary" class="stats"></div>
+
 <div class="tablewrap">
 <table>
 <thead>
 <tr>
-<th>Symbol</th><th>Timeframe</th><th>Signal</th><th>Confidence</th>
-<th>Price</th><th>Volume Ratio</th><th>EMA20</th><th>EMA50</th>
-<th>Resistance</th><th>Support</th><th>Reason</th>
+<th>Symbol</th><th>Timeframe</th><th>Signal</th>
+<th>Confidence</th><th>Price</th><th>Volume Ratio</th>
+<th>EMA20</th><th>EMA50</th><th>Resistance</th>
+<th>Support</th><th>Reason</th>
 </tr>
 </thead>
 <tbody id="foBody"></tbody>
@@ -111,15 +135,55 @@ Press Scan All F&amp;O Stocks to scan the complete F&amp;O universe.
 </section>
 
 <section class="panel">
-<h2>Live Options Scanner — 360ONE</h2>
+<h2>All F&O — Live Options Scanner</h2>
+
+<p class="muted">
+Early Breakout / Breakdown → Option Chain → CALL BUY / PUT BUY / WAIT.
+Only qualifying stocks are analysed.
+Keep this page open during scanning.
+</p>
+
 <div class="controls">
-<button id="optionsScanButton">Run Options Scan</button>
+<button id="optionsScanButton">Scan All F&O Options</button>
+<button id="optionsResumeButton" disabled>Resume Options Scan</button>
 </div>
-<div id="optionsStatus" class="status">
-Press Run Options Scan to fetch option chain and Greeks.
+
+<div id="optionsStatus" class="status">Ready to scan all F&O stocks.</div>
+
+<div class="progress">
+<div id="optionsProgress" class="progressbar"></div>
 </div>
+
+<div id="optionsSummary" class="stats"></div>
+
+<div class="tablewrap">
+<table>
+<thead>
+<tr>
+<th>Stock</th>
+<th>F&O Signal</th>
+<th>Option Signal</th>
+<th>Confidence</th>
+<th>Spot Price</th>
+<th>Expiry</th>
+<th>ATM Strike</th>
+<th>CE Premium</th>
+<th>PE Premium</th>
+<th>PCR</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody id="optionsBody"></tbody>
+</table>
+</div>
+
+<h3>Options Scan Errors</h3>
+<div id="optionsErrors" class="status">No errors yet.</div>
+
+<h3>Selected Option Details</h3>
+
 <div class="grid">
-<div class="metric"><small>Underlying</small><strong id="optUnderlying">-</strong></div>
+<div class="metric"><small>Stock</small><strong id="optUnderlying">-</strong></div>
 <div class="metric"><small>Spot</small><strong id="optSpot">-</strong></div>
 <div class="metric"><small>Expiry</small><strong id="optExpiry">-</strong></div>
 <div class="metric"><small>ATM Strike</small><strong id="optATM">-</strong></div>
@@ -127,28 +191,37 @@ Press Run Options Scan to fetch option chain and Greeks.
 <div class="metric"><small>Signal</small><strong id="optSignal">-</strong></div>
 <div class="metric"><small>Confidence</small><strong id="optConfidence">-</strong></div>
 </div>
+
 <h3>Option Greeks</h3>
+
 <div class="tablewrap">
 <table>
 <thead>
-<tr><th>Type</th><th>Delta</th><th>Gamma</th><th>Theta</th><th>Vega</th><th>IV</th><th>Status</th></tr>
+<tr>
+<th>Type</th><th>Delta</th><th>Gamma</th>
+<th>Theta</th><th>Vega</th><th>IV</th><th>Status</th>
+</tr>
 </thead>
-<tbody id="greeksBody">
-<tr><td colspan="7">No data</td></tr>
-</tbody>
+<tbody id="greeksBody"></tbody>
 </table>
 </div>
+
 <h3>Signal Reasons</h3>
 <div id="optionsReasons" class="status">-</div>
+
 <h3>Hedged Selling Strategies</h3>
 <div id="sellingStrategies" class="status">-</div>
-<div id="optionsWarnings" class="status warning"></div>
+
+<div id="optionsWarnings" class="status"></div>
+
 </section>
 
 <p class="muted">
-Market data may be delayed or unavailable due to broker/API limits.
-Verify independently. This dashboard does not place orders.
+Market data may be delayed or unavailable.
+Signals are analytical suggestions, not guaranteed profits.
+Automatic orders are OFF.
 </p>
+
 </div>
 
 <script>
@@ -156,21 +229,25 @@ Verify independently. This dashboard does not place orders.
 
 const $=id=>document.getElementById(id);
 const arr=v=>Array.isArray(v)?v:[];
-const num=v=>{
+
+function num(v){
+ if(v===null||v===undefined||v==="")return null;
  const n=Number(v);
  return Number.isFinite(n)?n:null;
-};
-const fmt=v=>{
+}
+
+function fmt(v){
  const n=num(v);
  return n===null?"-":n.toFixed(2);
-};
-const set=(id,v)=>{
- $(id).textContent=v===undefined||v===null?"-":String(v);
-};
+}
+
+function set(id,v){
+ $(id).textContent=v===null||v===undefined?"-":String(v);
+}
 
 function cell(row,v,cls){
  const td=document.createElement("td");
- td.textContent=v===undefined||v===null?"-":String(v);
+ td.textContent=v===null||v===undefined?"-":String(v);
  if(cls)td.className=cls;
  row.appendChild(td);
 }
@@ -182,13 +259,44 @@ function empty(body,msg,span){
  body.appendChild(tr);
 }
 
+function stats(id,items){
+ const el=$(id);
+ el.replaceChildren();
+ items.forEach(v=>{
+  const s=document.createElement("span");
+  s.textContent=v;
+  el.appendChild(s);
+ });
+}
+
+async function api(url){
+ const r=await fetch(url,{cache:"no-store"});
+ let d;
+ try{
+  d=await r.json();
+ }catch(e){
+  throw Error("Invalid server response. Check Render logs.");
+ }
+ if(!r.ok||d.status==="error"){
+  throw Error(d.message||"API request failed");
+ }
+ return d;
+}
+
 let chart=null,candles=null,ema20=null,ema50=null;
-let nextBatch=null,foBusy=false,foAllSignals=[];
-let foScanned=0,foTotal=0,foErrorCount=0;
+
+function toTime(v){
+ if(typeof v==="number")return Math.floor(v>1e12?v/1000:v);
+ if(typeof v==="string"){
+  const t=Date.parse(v);
+  return Number.isFinite(t)?Math.floor(t/1000):null;
+ }
+ return null;
+}
 
 function makeChart(){
  if(!window.LightweightCharts){
-  set("statusBox","Chart library did not load.");
+  set("statusBox","Chart library failed to load.");
   return false;
  }
 
@@ -197,50 +305,37 @@ function makeChart(){
  chart=LightweightCharts.createChart(el,{
   width:el.clientWidth,
   height:420,
-  layout:{
-   background:{color:"#101820"},
-   textColor:"#d9e2ec"
-  },
+  layout:{background:{color:"#101820"},textColor:"#d9e2ec"},
   grid:{
    vertLines:{color:"#243442"},
    horzLines:{color:"#243442"}
   },
-  timeScale:{
-   timeVisible:true,
-   borderColor:"#526575"
-  },
-  rightPriceScale:{borderColor:"#526575"}
+  timeScale:{timeVisible:true}
  });
 
  candles=chart.addCandlestickSeries({
   upColor:"#00c853",
   downColor:"#ff5252",
-  borderUpColor:"#00c853",
-  borderDownColor:"#ff5252",
+  borderVisible:false,
   wickUpColor:"#00c853",
   wickDownColor:"#ff5252"
  });
 
  ema20=chart.addLineSeries({
-  color:"#00e5ff",
-  lineWidth:2,
-  title:"EMA20"
+  color:"#00e5ff",lineWidth:2,title:"EMA20"
  });
 
  ema50=chart.addLineSeries({
-  color:"#ff9800",
-  lineWidth:2,
-  title:"EMA50"
+  color:"#ff9800",lineWidth:2,title:"EMA50"
  });
 
  chart.subscribeClick(p=>{
-  if(!p||!p.time||!p.seriesData)return;
+  if(!p||!p.seriesData)return;
   const c=p.seriesData.get(candles);
   if(c){
    set("markerInfo",
     "O "+c.open+" | H "+c.high+
-    " | L "+c.low+" | C "+c.close
-   );
+    " | L "+c.low+" | C "+c.close);
   }
  });
 
@@ -251,33 +346,15 @@ function makeChart(){
  return true;
 }
 
-function toTime(v){
- if(typeof v==="number"){
-  return Math.floor(v>1e12?v/1000:v);
- }
- if(typeof v==="string"){
-  const d=Date.parse(v);
-  return Number.isFinite(d)?Math.floor(d/1000):null;
- }
- return null;
-}
-
 async function loadChart(){
  if(!chart&&!makeChart())return;
 
  $("refreshButton").disabled=true;
- set("statusBox","Loading live candles...");
+ set("statusBox","Loading live chart...");
 
  try{
-  const r=await fetch(
-   "/api/chart?timeframe="+
-   encodeURIComponent($("timeframeSelect").value),
-   {cache:"no-store"}
-  );
-
-  const d=await r.json();
-
-  if(!r.ok)throw Error(d.message||"Chart API error");
+  const d=await api("/api/chart?timeframe="+
+   encodeURIComponent($("timeframeSelect").value));
 
   const cs=arr(d.candles).map(x=>({
    time:toTime(x.time),
@@ -286,25 +363,23 @@ async function loadChart(){
    low:num(x.low),
    close:num(x.close)
   })).filter(x=>
-   x.time&&x.open!==null&&x.high!==null&&
+   x.time!==null&&x.open!==null&&x.high!==null&&
    x.low!==null&&x.close!==null
   );
 
-  if(!cs.length)throw Error("API returned no usable candles");
+  if(!cs.length)throw Error("No candles returned");
 
   candles.setData(cs);
 
   const es=arr(d.ema);
 
   ema20.setData(es.map(x=>({
-   time:toTime(x.time),
-   value:num(x.EMA_20)
-  })).filter(x=>x.time&&x.value!==null));
+   time:toTime(x.time),value:num(x.EMA_20)
+  })).filter(x=>x.time!==null&&x.value!==null));
 
   ema50.setData(es.map(x=>({
-   time:toTime(x.time),
-   value:num(x.EMA_50)
-  })).filter(x=>x.time&&x.value!==null));
+   time:toTime(x.time),value:num(x.EMA_50)
+  })).filter(x=>x.time!==null&&x.value!==null));
 
   const o=d.overlays||{};
 
@@ -313,18 +388,14 @@ async function loadChart(){
    " | Order Blocks: "+arr(o.order_blocks).length+
    " | FVG: "+arr(o.fair_value_gaps).length+
    " | Liquidity Sweeps: "+arr(o.liquidity_sweeps).length+
-   " | Equal Levels: "+arr(o.equal_levels).length
-  );
+   " | Equal Levels: "+arr(o.equal_levels).length);
 
   chart.timeScale().fitContent();
 
-  set("statusBox",
-   "Chart loaded | Candles: "+cs.length+
-   " | Signal: "+((d.signal||{}).signal||"WAIT")
-  );
+  set("statusBox","Candles: "+cs.length+
+   " | Signal: "+((d.signal||{}).signal||"WAIT"));
 
  }catch(e){
-  console.error(e);
   set("statusBox","Chart Error: "+e.message);
  }finally{
   $("refreshButton").disabled=false;
@@ -332,13 +403,10 @@ async function loadChart(){
 }
 
 async function runCash(){
- const b=$("scanButton");
  const body=$("scannerBody");
- const sum=$("scannerSummary");
-
- b.disabled=true;
+ $("scanButton").disabled=true;
  body.replaceChildren();
- sum.replaceChildren();
+ $("scannerSummary").replaceChildren();
 
  set("scannerStatus","Scanning cash stocks...");
 
@@ -348,52 +416,29 @@ async function runCash(){
    timeframe:$("cashTimeframe").value
   });
 
-  const r=await fetch(
-   "/api/scanner/cash?"+q,
-   {cache:"no-store"}
-  );
-
-  const d=await r.json();
-
-  if(!r.ok||d.status==="error"){
-   throw Error(d.message||"Cash scanner failed");
-  }
-
+  const d=await api("/api/scanner/cash?"+q);
   const rows=arr(d.results);
 
-  set("scannerStatus",
-   "Completed | Scanned "+(d.scanned??rows.length)+
-   " | Failed "+(d.failed||0)
-  );
+  set("scannerStatus","Completed | Scanned "+
+   (d.scanned??rows.length)+" | Failed "+(d.failed||0));
 
-  [
+  stats("scannerSummary",[
    "BUY: "+(d.buy_count||0),
    "SELL: "+(d.sell_count||0),
    "WAIT: "+(d.wait_count||0)
-  ].forEach(v=>{
-   const s=document.createElement("span");
-   s.textContent=v;
-   sum.appendChild(s);
-  });
+  ]);
 
-  if(!rows.length){
-   empty(body,"No results returned",11);
-  }
+  if(!rows.length)empty(body,"No results",11);
 
   rows.forEach(x=>{
    const tr=document.createElement("tr");
    const sig=String(x.signal||"WAIT").toUpperCase();
 
    cell(tr,x.symbol);
-   cell(tr,sig,
-    sig==="BUY"?"buy":
-    sig==="SELL"?"sell":"wait"
-   );
-
+   cell(tr,sig,sig==="BUY"?"buy":sig==="SELL"?"sell":"wait");
    cell(tr,sig==="BUY"?x.buy_score:x.sell_score);
 
-   [
-    x.price,x.entry,x.stop_loss,x.target,
+   [x.price,x.entry,x.stop_loss,x.target,
     x.rsi,x.vwap,x.volume_ratio
    ].forEach(v=>cell(tr,fmt(v)));
 
@@ -401,46 +446,38 @@ async function runCash(){
    body.appendChild(tr);
   });
 
-  if(arr(d.errors).length){
-   set("scannerStatus",
-    $("scannerStatus").textContent+
-    " | Errors: "+d.errors.length
-   );
-  }
-
  }catch(e){
-  set("scannerStatus","Cash Scanner Error: "+e.message);
-  empty(body,e.message,11);
+  set("scannerStatus","Cash Error: "+e.message);
  }finally{
-  b.disabled=false;
+  $("scanButton").disabled=false;
  }
 }
 
-function renderFOSignals(){
+let foBusy=false;
+let foNext=0;
+let foScanned=0;
+let foTotal=0;
+let foErrors=0;
+let foSignals=[];
+
+function renderFO(){
  const body=$("foBody");
- const sum=$("foSummary");
-
  body.replaceChildren();
- sum.replaceChildren();
 
- if(!foAllSignals.length){
-  empty(body,
-   "Scanned stocks so far: no qualifying breakout/breakdown signals.",
-   11
-  );
+ if(!foSignals.length){
+  empty(body,"No qualifying signals so far.",11);
  }
 
- foAllSignals.forEach(x=>{
-  const sig=String(x.signal||"");
+ foSignals.forEach(x=>{
   const tr=document.createElement("tr");
+  const sig=String(x.signal||"");
 
   cell(tr,x.symbol);
   cell(tr,x.timeframe);
-  cell(tr,sig,sig.includes("BREAKOUT")?"buy":"sell");
-  cell(tr,x.confidence??0);
+  cell(tr,sig,sig.includes("BREAKDOWN")?"sell":"buy");
+  cell(tr,x.confidence);
 
-  [
-   x.price,x.volume_ratio,x.ema20,x.ema50,
+  [x.price,x.volume_ratio,x.ema20,x.ema50,
    x.resistance,x.support
   ].forEach(v=>cell(tr,fmt(v)));
 
@@ -448,243 +485,304 @@ function renderFOSignals(){
   body.appendChild(tr);
  });
 
- [
-  "Stocks scanned: "+foScanned,
-  "Total F&O stocks: "+(foTotal||"-"),
-  "Breakout/breakdown signals: "+foAllSignals.length,
-  "Stocks with API errors: "+foErrorCount
- ].forEach(v=>{
-  const s=document.createElement("span");
-  s.textContent=v;
-  sum.appendChild(s);
- });
+ stats("foSummary",[
+  "Scanned: "+foScanned,
+  "Total: "+(foTotal||"-"),
+  "Signals: "+foSignals.length,
+  "Errors: "+foErrors
+ ]);
 }
 
-async function runFO(startBatch){
+async function runFO(start){
  if(foBusy)return;
-
- const scan=$("foScanButton");
- const next=$("foNextButton");
-
  foBusy=true;
- scan.disabled=true;
- next.disabled=true;
 
- if(startBatch===0){
-  foAllSignals=[];
+ $("foScanButton").disabled=true;
+ $("foNextButton").disabled=true;
+
+ if(start===0){
   foScanned=0;
   foTotal=0;
-  foErrorCount=0;
-  nextBatch=0;
-  $("foBody").replaceChildren();
-  $("foSummary").replaceChildren();
+  foErrors=0;
+  foSignals=[];
+  foNext=0;
+  renderFO();
  }
 
- let batch=startBatch;
- let completed=false;
+ let batch=start;
 
  try{
   while(batch!==null){
+   set("foStatus","Scanning F&O batch "+(batch+1));
 
-   set("foStatus",
-    "Scanning batch "+(batch+1)+
-    " — "+foScanned+
-    " stocks completed. Please keep dashboard open."
-   );
+   const d=await api("/api/scanner/fo-breakout?batch="+batch);
 
-   const r=await fetch(
-    "/api/scanner/fo-breakout?batch="+batch,
-    {cache:"no-store"}
-   );
+   const rows=arr(d.signals).length?
+    arr(d.signals):
+    arr(d.results).filter(x=>x.signal&&x.signal!=="WAIT");
 
-   const d=await r.json();
-
-   if(!r.ok||d.status==="error"){
-    throw Error(d.message||("Batch "+(batch+1)+" failed"));
-   }
-
-   const rows=arr(d.results);
-
-   const active=arr(d.signals).length
-    ?arr(d.signals)
-    :rows.filter(x=>x.signal&&x.signal!=="WAIT");
-
-   foAllSignals.push(...active);
-
+   foSignals.push(...rows);
    foScanned+=Number(d.scanned_stocks||0);
    foTotal=Number(d.total_stocks||foTotal);
-   foErrorCount+=arr(d.errors).length;
+   foErrors+=arr(d.errors).length;
 
-   batch=d.next_batch===undefined?null:d.next_batch;
-   nextBatch=batch;
+   const next=d.next_batch??null;
 
-   renderFOSignals();
-
-   if(batch===null){
-    completed=true;
-    break;
+   if(next!==null&&Number(next)<=Number(batch)){
+    throw Error("Invalid next batch");
    }
+
+   foNext=next;
+   batch=next;
+   renderFO();
   }
 
-  set("foStatus",
-   completed
-    ?"Complete F&O scan finished. Scanned "+
-      foScanned+" of "+foTotal+
-      " stocks. Only breakout/breakdown signals are shown."
-    :"Scan paused. Use Resume Remaining Stocks."
-  );
+  set("foStatus","F&O scan completed: "+foScanned+"/"+foTotal);
 
  }catch(e){
-  nextBatch=batch;
-
-  set("foStatus",
-   "Scan paused at batch "+(batch+1)+
-   ": "+e.message+
-   ". Press Resume Remaining Stocks to continue."
-  );
-
+  foNext=batch;
+  set("foStatus","Scan paused: "+e.message);
  }finally{
   foBusy=false;
-  scan.disabled=false;
-  next.disabled=nextBatch===null;
+  $("foScanButton").disabled=false;
+  $("foNextButton").disabled=foNext===null;
  }
 }
 
-function renderGreeks(g){
+let optBusy=false;
+let optNext=0;
+let optScanned=0;
+let optTotal=0;
+let optCandidates=0;
+let optResults=[];
+let optErrors=[];
+let optFOErrors=0;
+
+function signalClass(sig){
+ if(sig==="CALL_BUY")return "buy";
+ if(sig==="PUT_BUY")return "sell";
+ return "wait";
+}
+
+function showDetails(x){
+ set("optUnderlying",x.underlying);
+ set("optSpot",fmt(x.spot_price));
+ set("optExpiry",x.expiry);
+ set("optATM",fmt(x.atm_strike));
+ set("optPCR",fmt(x.pcr));
+ set("optSignal",x.signal||"WAIT");
+ set("optConfidence",(x.confidence??0)+"%");
+
+ $("optSignal").className=signalClass(x.signal);
+
  const body=$("greeksBody");
  body.replaceChildren();
 
  ["CE","PE"].forEach(t=>{
-  const x=g&&g[t]?g[t]:{};
+  const g=(x.greeks||{})[t]||{};
   const tr=document.createElement("tr");
 
   cell(tr,t);
-  cell(tr,fmt(x.delta));
-  cell(tr,fmt(x.gamma));
-  cell(tr,fmt(x.theta));
-  cell(tr,fmt(x.vega));
-  cell(tr,fmt(x.iv));
-  cell(tr,x.status||"-");
+  [g.delta,g.gamma,g.theta,g.vega,g.iv]
+   .forEach(v=>cell(tr,fmt(v)));
+  cell(tr,g.status||"-");
 
   body.appendChild(tr);
  });
-}
 
-function renderStrategies(data){
+ set("optionsReasons",[
+  ...arr(x.reason),...arr(x.warnings)
+ ].join(" | ")||"No reasons returned.");
+
+ const strategies=x.selling_strategies||{};
  const el=$("sellingStrategies");
  el.replaceChildren();
 
- const list=arr(data&&data.strategies);
+ if(!arr(strategies.strategies).length){
+  el.textContent="No strategies returned.";
+ }else{
+  arr(strategies.strategies).forEach(s=>{
+   const p=document.createElement("p");
+   p.textContent=(s.strategy||s.name||"Strategy")+
+    " | Max profit: "+fmt(s.max_profit_per_lot)+
+    " | Max loss: "+fmt(s.max_loss_per_lot)+
+    " | Breakeven: "+(s.breakeven??"-");
+   el.appendChild(p);
 
- if(!list.length){
-  el.textContent="No strategy data returned.";
-  return;
+   arr(s.legs).forEach(l=>{
+    const line=document.createElement("p");
+    line.textContent=[
+     l.action,l.symbol,l.option_type,l.strike,l.premium
+    ].filter(v=>v!==undefined).join(" ");
+    el.appendChild(line);
+   });
+  });
  }
 
- list.forEach(s=>{
-  const box=document.createElement("div");
-  box.className="metric";
-
-  const title=document.createElement("strong");
-  title.textContent=s.strategy||s.name||"Strategy";
-  box.appendChild(title);
-
-  const p=document.createElement("p");
-
-  p.textContent=
-   "Max profit: "+fmt(s.max_profit_per_lot)+
-   " | Max loss: "+fmt(s.max_loss_per_lot)+
-   " | Breakeven: "+(s.breakeven??"-");
-
-  box.appendChild(p);
-
-  arr(s.legs).forEach(l=>{
-   const line=document.createElement("p");
-
-   line.textContent=[
-    l.action,l.symbol,l.option_type,l.strike,l.premium
-   ].filter(v=>v!==undefined).join(" ");
-
-   box.appendChild(line);
-  });
-
-  el.appendChild(box);
- });
+ set("optionsWarnings",arr(strategies.warnings).join(" | "));
 }
 
-async function runOptions(){
- const b=$("optionsScanButton");
+function renderOptions(){
+ const body=$("optionsBody");
+ body.replaceChildren();
 
- b.disabled=true;
- set("optionsStatus","Fetching live options chain...");
+ if(!optResults.length){
+  empty(body,"No option analysis results yet.",11);
+ }
+
+ optResults.forEach(x=>{
+  const tr=document.createElement("tr");
+  const sig=x.signal||"WAIT";
+
+  cell(tr,x.underlying);
+  cell(tr,x.fo_signal);
+  cell(tr,sig,signalClass(sig));
+  cell(tr,(x.confidence??0)+"%");
+  cell(tr,fmt(x.spot_price));
+  cell(tr,x.expiry);
+  cell(tr,fmt(x.atm_strike));
+  cell(tr,fmt((x.atm_ce||{}).ltp));
+  cell(tr,fmt((x.atm_pe||{}).ltp));
+  cell(tr,fmt(x.pcr));
+  cell(tr,arr(x.reason).join(" | ")||"-","reason");
+
+  tr.style.cursor="pointer";
+  tr.addEventListener("click",()=>showDetails(x));
+  body.appendChild(tr);
+ });
+
+ const calls=optResults.filter(x=>x.signal==="CALL_BUY").length;
+ const puts=optResults.filter(x=>x.signal==="PUT_BUY").length;
+ const waits=optResults.filter(x=>x.signal==="WAIT").length;
+
+ stats("optionsSummary",[
+  "Scanned: "+optScanned+"/"+(optTotal||"-"),
+  "Candidates: "+optCandidates,
+  "Analysed: "+optResults.length,
+  "CALL BUY: "+calls,
+  "PUT BUY: "+puts,
+  "WAIT: "+waits,
+  "Errors: "+optErrors.length,
+  "F&O Errors: "+optFOErrors
+ ]);
+
+ const pct=optTotal?Math.min(100,100*optScanned/optTotal):0;
+ $("optionsProgress").style.width=pct+"%";
+
+ set("optionsErrors",
+  optErrors.length?
+   optErrors.slice(-15).map(e=>
+    (e.symbol||"API")+": "+(e.message||"Error")
+   ).join(" | "):
+   "No option analysis errors reported."
+ );
+}
+
+async function runOptions(start){
+ if(optBusy)return;
+ optBusy=true;
+
+ $("optionsScanButton").disabled=true;
+ $("optionsResumeButton").disabled=true;
+
+ if(start===0){
+  optScanned=0;
+  optTotal=0;
+  optCandidates=0;
+  optResults=[];
+  optErrors=[];
+  optFOErrors=0;
+  optNext=0;
+
+  renderOptions();
+
+  ["optUnderlying","optSpot","optExpiry","optATM",
+   "optPCR","optSignal","optConfidence"
+  ].forEach(id=>set(id,"-"));
+
+  $("greeksBody").replaceChildren();
+  set("optionsReasons","-");
+  set("sellingStrategies","-");
+  set("optionsWarnings","");
+ }
+
+ let batch=start;
 
  try{
-  const r=await fetch(
-   "/api/scanner/options",
-   {cache:"no-store"}
-  );
+  while(batch!==null){
+   set("optionsStatus",
+    "Scanning F&O options batch "+(batch+1)+
+    " | Completed "+optScanned+" stocks. Please wait.");
 
-  const d=await r.json();
+   const d=await api("/api/scanner/options?batch="+batch);
+   const x=d.result;
 
-  if(!r.ok||d.status==="error"){
-   throw Error(d.message||"Options scanner failed");
+   if(!x||x.status==="error"){
+    throw Error((x&&x.message)||"Invalid options response");
+   }
+
+   const rows=arr(x.results);
+
+   rows.forEach(item=>{
+    const i=optResults.findIndex(
+     old=>old.underlying===item.underlying
+    );
+
+    if(i>=0)optResults[i]=item;
+    else optResults.push(item);
+   });
+
+   optScanned+=Number(x.scanned_stocks||0);
+   optTotal=Number(x.total_stocks||optTotal);
+   optCandidates+=Number(x.candidate_count||0);
+
+   optErrors.push(...arr(x.errors));
+   optFOErrors+=arr(x.fo_errors).length;
+
+   const next=x.next_batch??null;
+
+   if(next!==null&&Number(next)<=Number(batch)){
+    throw Error("Invalid next options batch");
+   }
+
+   optNext=next;
+   batch=next;
+
+   renderOptions();
+
+   if(rows.length)showDetails(rows[0]);
   }
 
-  const x=d.result||d;
-
-  set("optUnderlying",x.underlying||d.underlying||"-");
-  set("optSpot",fmt(x.spot_price));
-  set("optExpiry",x.expiry||"-");
-  set("optATM",fmt(x.atm_strike));
-  set("optPCR",fmt(x.pcr));
-  set("optSignal",x.signal||"WAIT");
-  set("optConfidence",(x.confidence??0)+"%");
-
-  $("optSignal").className=
-   x.signal==="CALL_BUY"?"good":
-   x.signal==="PUT_BUY"?"bad":"warning";
-
-  renderGreeks(x.greeks||{});
-  renderStrategies(x.selling_strategies||{});
-
-  const reasons=[
-   ...arr(x.reason),
-   ...arr(x.warnings)
-  ];
-
-  set("optionsReasons",
-   reasons.length?reasons.join(" | "):"No reasons returned."
-  );
-
-  set("optionsWarnings",
-   arr(x.selling_strategies&&
-   x.selling_strategies.warnings).join(" | ")
-  );
-
   set("optionsStatus",
-   "Options scan completed. Automatic orders are OFF."
-  );
+   "Options scan completed. Scanned "+optScanned+
+   " of "+optTotal+" stocks. Automatic orders OFF.");
 
  }catch(e){
-  set("optionsStatus","Options Scanner Error: "+e.message);
-  set("optionsWarnings",
-   "Check Render logs and Angel One API availability."
-  );
+  optNext=batch;
+  set("optionsStatus",
+   "Options scan paused: "+e.message+
+   ". Press Resume Options Scan.");
+
  }finally{
-  b.disabled=false;
+  optBusy=false;
+  $("optionsScanButton").disabled=false;
+  $("optionsResumeButton").disabled=optNext===null;
  }
 }
 
 $("refreshButton").addEventListener("click",loadChart);
 $("timeframeSelect").addEventListener("change",loadChart);
 $("scanButton").addEventListener("click",runCash);
-$("foScanButton").addEventListener("click",()=>runFO(0));
 
+$("foScanButton").addEventListener("click",()=>runFO(0));
 $("foNextButton").addEventListener("click",()=>{
- if(nextBatch!==null)runFO(nextBatch);
+ if(foNext!==null)runFO(foNext);
 });
 
-$("optionsScanButton").addEventListener("click",runOptions);
+$("optionsScanButton").addEventListener("click",()=>runOptions(0));
+$("optionsResumeButton").addEventListener("click",()=>{
+ if(optNext!==null)runOptions(optNext);
+});
 
 loadChart();
 </script>
