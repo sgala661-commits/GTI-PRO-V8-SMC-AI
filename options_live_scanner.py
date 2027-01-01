@@ -1,6 +1,6 @@
-
 from datetime import datetime
 from zoneinfo import ZoneInfo
+import re
 
 import pandas as pd
 
@@ -10,20 +10,24 @@ from live_options import get_spot_price
 from options_signal_engine import generate_options_signal
 from options_greeks import calculate_option_greeks
 from options_selling_engine import generate_selling_strategies
+from fo_breakout_scanner import run_fo_breakout_scan
 
 
 IST = ZoneInfo("Asia/Kolkata")
-
-UNDERLYING = "360ONE"
-CASH_SYMBOL = "360ONE-EQ"
 CANDLE_INTERVAL = "FIVE_MINUTE"
 CANDLE_DAYS = 5
 BATCH_SIZE = 50
 
 
 def get_spot_token(cash_universe, symbol):
+    symbol = str(symbol).upper().strip()
+
+    if not symbol.endswith("-EQ"):
+        symbol += "-EQ"
+
     rows = cash_universe[
-        cash_universe["symbol"].astype(str).str.upper() == symbol
+        cash_universe["symbol"]
+        .astype(str).str.upper() == symbol
     ]
 
     if rows.empty:
@@ -34,9 +38,26 @@ def get_spot_token(cash_universe, symbol):
 
 def get_expiry_chain(options, underlying):
     data = options.copy()
+    underlying = str(underlying).upper().strip()
+
+    if underlying.endswith("-EQ"):
+        underlying = underlying[:-3]
 
     data["symbol"] = data["symbol"].astype(str).str.upper()
-    data["option_type"] = data["option_type"].astype(str).str.upper()
+    data["option_type"] = (
+        data["option_type"].astype(str).str.upper()
+    )
+
+    # Match the complete underlying, not just its prefix.
+    pattern = (
+        r"^" + re.escape(underlying)
+        + r"\d{1,2}[A-Z]{3}\d{2,4}"
+    )
+
+    data = data[
+        data["symbol"].str.match(pattern, na=False)
+        & data["option_type"].isin(["CE", "PE"])
+    ].copy()
 
     data["expiry_date"] = pd.to_datetime(
         data["expiry"],
@@ -45,12 +66,6 @@ def get_expiry_chain(options, underlying):
     )
 
     data = data.dropna(subset=["expiry_date"])
-
-    data = data[
-        data["symbol"].str.startswith(underlying.upper())
-        & data["option_type"].isin(["CE", "PE"])
-    ].copy()
-
     today = datetime.now(IST).date()
 
     data = data[
@@ -58,48 +73,40 @@ def get_expiry_chain(options, underlying):
     ]
 
     if data.empty:
-        raise ValueError("No upcoming options expiry found")
+        raise ValueError(
+            "No upcoming options expiry for " + underlying
+        )
 
     expiry = data["expiry_date"].min()
-
-    chain = data[
-        data["expiry_date"] == expiry
-    ].copy()
-
-    if chain.empty:
-        raise ValueError("Selected expiry chain is empty")
+    chain = data[data["expiry_date"] == expiry].copy()
 
     return chain, expiry
 
 
 def get_contract_lot_size(chain):
-    possible_columns = [
-        "lotsize",
-        "lot_size",
-        "lotSize",
-        "market_lot",
-        "marketLot"
+    columns = [
+        "lotsize", "lot_size", "lotSize",
+        "market_lot", "marketLot"
     ]
 
-    for column in possible_columns:
-        if column in chain.columns:
-            values = pd.to_numeric(
-                chain[column], errors="coerce"
-            ).dropna()
+    for column in columns:
+        if column not in chain.columns:
+            continue
 
-            values = values[values > 0]
+        values = pd.to_numeric(
+            chain[column], errors="coerce"
+        ).dropna()
 
-            if not values.empty:
-                unique_values = values.unique()
+        values = values[values > 0].unique()
 
-                if len(unique_values) == 1:
-                    return int(unique_values[0]), True
+        if len(values) == 1:
+            return int(values[0]), True
 
     return 1, False
 
 
 def get_full_quotes_batch(client, contracts):
-    quotes_by_token = {}
+    quotes = {}
 
     tokens = (
         contracts["token"]
@@ -112,30 +119,29 @@ def get_full_quotes_batch(client, contracts):
         batch = tokens[start:start + BATCH_SIZE]
 
         response = client.getMarketData(
-            "FULL",
-            {"NFO": batch}
+            "FULL", {"NFO": batch}
         )
 
-        if not isinstance(response, dict) or not response.get("status"):
-            raise RuntimeError(
-                "Options FULL quote request failed: "
-                + str(
-                    response.get("message", "Unknown error")
-                    if isinstance(response, dict)
-                    else "Invalid response"
-                )
+        if (
+            not isinstance(response, dict)
+            or not response.get("status")
+        ):
+            message = (
+                response.get("message", "Unknown error")
+                if isinstance(response, dict)
+                else "Invalid response"
             )
+            raise RuntimeError("Option quote error: " + str(message))
 
         data = response.get("data") or {}
-        fetched = data.get("fetched") or []
 
-        for item in fetched:
+        for item in data.get("fetched") or []:
             token = str(item.get("symbolToken", ""))
 
             if not token:
                 continue
 
-            quotes_by_token[token] = {
+            quotes[token] = {
                 "symbol": item.get("tradingSymbol", ""),
                 "token": token,
                 "ltp": float(item.get("ltp") or 0),
@@ -145,26 +151,19 @@ def get_full_quotes_batch(client, contracts):
                 "sell_quantity": float(item.get("totSellQuan") or 0)
             }
 
-        unfetched = data.get("unfetched") or []
-
-        if unfetched:
+        if data.get("unfetched"):
             raise RuntimeError(
-                "Some option contracts were not fetched: "
-                + str(unfetched[:5])
+                "Incomplete option quotes for this batch"
             )
 
-    missing = [
-        token for token in tokens
-        if token not in quotes_by_token
-    ]
+    missing = [token for token in tokens if token not in quotes]
 
     if missing:
         raise RuntimeError(
-            "Incomplete option chain quotes. Missing tokens: "
-            + str(missing[:5])
+            "Missing option quotes: " + str(missing[:5])
         )
 
-    return quotes_by_token
+    return quotes
 
 
 def calculate_full_expiry_pcr(chain, quotes):
@@ -172,21 +171,15 @@ def calculate_full_expiry_pcr(chain, quotes):
     pe_oi = 0.0
 
     for _, contract in chain.iterrows():
-        token = str(contract["token"])
-        option_type = str(contract["option_type"]).upper()
+        quote = quotes[str(contract["token"])]
 
-        if token not in quotes:
-            raise ValueError("Missing quote for PCR token: " + token)
-
-        oi = quotes[token]["oi"]
-
-        if option_type == "CE":
-            ce_oi += oi
-        elif option_type == "PE":
-            pe_oi += oi
+        if contract["option_type"] == "CE":
+            ce_oi += quote["oi"]
+        elif contract["option_type"] == "PE":
+            pe_oi += quote["oi"]
 
     if ce_oi <= 0:
-        raise ValueError("Total CE OI unavailable for PCR")
+        raise ValueError("CE OI unavailable for PCR")
 
     return {
         "ce_oi": ce_oi,
@@ -198,82 +191,52 @@ def calculate_full_expiry_pcr(chain, quotes):
 def get_atm_quotes(chain, quotes, spot_price):
     data = chain.copy()
 
+    # Angel One instrument master stores strike in paise.
     data["strike"] = pd.to_numeric(
         data["strike"], errors="coerce"
     ) / 100.0
 
     data = data.dropna(subset=["strike"])
+    data = data[data["strike"] > 0]
 
-    strikes = sorted(data["strike"].unique())
+    # Choose a strike with both CE and PE contracts.
+    paired = data.groupby("strike")["option_type"].nunique()
+    strikes = paired[paired == 2].index.tolist()
 
     if not strikes:
-        raise ValueError("No valid option strikes")
+        raise ValueError("No matching CE and PE strikes")
 
-    atm = min(
-        strikes,
-        key=lambda value: abs(value - spot_price)
-    )
-
-    atm_contracts = data[
-        data["strike"] == atm
-    ]
-
+    atm = min(strikes, key=lambda value: abs(value - spot_price))
+    selected = data[data["strike"] == atm]
     result = {}
 
     for option_type in ["CE", "PE"]:
-        selected = atm_contracts[
-            atm_contracts["option_type"] == option_type
-        ]
+        contract = selected[
+            selected["option_type"] == option_type
+        ].iloc[0]
 
-        if selected.empty:
-            raise ValueError(
-                "ATM " + option_type + " contract not found"
-            )
+        quote = quotes[str(contract["token"])].copy()
 
-        contract = selected.iloc[0]
-        token = str(contract["token"])
+        if quote["ltp"] <= 0:
+            raise ValueError("Invalid ATM " + option_type + " LTP")
 
-        result[option_type] = quotes[token].copy()
-        result[option_type]["option_type"] = option_type
-        result[option_type]["strike"] = float(atm)
+        quote["option_type"] = option_type
+        quote["strike"] = float(atm)
+        result[option_type] = quote
 
-    return result, atm
+    return result, float(atm)
 
 
-def run_live_options_scan():
-    print("=" * 60)
-    print("GTI PRO V8 - OPTIONS BUYING + SELLING + GREEKS")
-    print("=" * 60)
+def analyse_stock_options(client, universe, underlying):
+    underlying = str(underlying).upper().strip()
 
-    print("\n1. Loading Angel One universe")
+    if underlying.endswith("-EQ"):
+        underlying = underlying[:-3]
 
-    universe = get_universe()
+    cash_symbol = underlying + "-EQ"
+    spot_token = get_spot_token(universe["cash"], cash_symbol)
 
-    print("Cash stocks:", universe["cash_count"])
-    print("Options contracts:", universe["options_count"])
-
-    spot_token = get_spot_token(
-        universe["cash"],
-        CASH_SYMBOL
-    )
-
-    print("\n2. Connecting to Angel One")
-
-    client = create_client()
-
-    print("Angel One login successful")
-
-    print("\n3. Fetching live spot price")
-
-    spot_price = get_spot_price(
-        client,
-        CASH_SYMBOL,
-        spot_token
-    )
-
-    print("Spot:", spot_price)
-
-    print("\n4. Fetching historical candles")
+    spot = get_spot_price(client, cash_symbol, spot_token)
 
     candles = get_historical_candles(
         client,
@@ -284,160 +247,150 @@ def run_live_options_scan():
     )
 
     if len(candles) < 50:
-        raise ValueError("Not enough candles for EMA 20/50")
+        raise ValueError("Not enough candles for " + underlying)
 
-    close = candles["close"]
+    close = pd.to_numeric(candles["close"], errors="coerce")
+    close = close.dropna()
 
-    ema20 = close.ewm(
-        span=20,
-        adjust=False
-    ).mean().iloc[-1]
+    if len(close) < 50:
+        raise ValueError("Not enough valid closing prices")
 
-    ema50 = close.ewm(
-        span=50,
-        adjust=False
-    ).mean().iloc[-1]
-
-    print("EMA 20:", round(float(ema20), 2))
-    print("EMA 50:", round(float(ema50), 2))
-
-    print("\n5. Selecting nearest expiry chain")
+    ema20 = float(close.ewm(span=20, adjust=False).mean().iloc[-1])
+    ema50 = float(close.ewm(span=50, adjust=False).mean().iloc[-1])
 
     chain, expiry = get_expiry_chain(
-        universe["options"],
-        UNDERLYING
+        universe["options"], underlying
+    )
+
+    lot_size, lot_verified = get_contract_lot_size(chain)
+    quotes = get_full_quotes_batch(client, chain)
+    pcr_data = calculate_full_expiry_pcr(chain, quotes)
+
+    atm_quotes, atm = get_atm_quotes(chain, quotes, spot)
+    ce = atm_quotes["CE"]
+    pe = atm_quotes["PE"]
+
+    signal = generate_options_signal(
+        spot_price=float(spot),
+        spot_ema20=ema20,
+        spot_ema50=ema50,
+        ce_quote=ce,
+        pe_quote=pe,
+        pcr=pcr_data["pcr"]
     )
 
     expiry_date = expiry.date()
 
-    print("Underlying:", UNDERLYING)
-    print("Expiry:", expiry_date)
-    print("Expiry contracts:", len(chain))
-
-    lot_size, lot_size_verified = get_contract_lot_size(chain)
-
-    print("Lot size:", lot_size)
-    print("Lot size verified:", lot_size_verified)
-
-    print("\n6. Fetching full expiry option quotes")
-
-    quotes = get_full_quotes_batch(
-        client,
-        chain
-    )
-
-    print("Quotes received:", len(quotes))
-
-    print("\n7. Calculating full expiry PCR")
-
-    pcr_data = calculate_full_expiry_pcr(
-        chain,
-        quotes
-    )
-
-    print("Total CE OI:", pcr_data["ce_oi"])
-    print("Total PE OI:", pcr_data["pe_oi"])
-    print("PCR:", pcr_data["pcr"])
-
-    print("\n8. Selecting ATM CE and PE")
-
-    atm_quotes, atm_strike = get_atm_quotes(
-        chain,
-        quotes,
-        spot_price
-    )
-
-    ce_quote = atm_quotes["CE"]
-    pe_quote = atm_quotes["PE"]
-
-    print("ATM Strike:", atm_strike)
-    print("CE:", ce_quote["symbol"], "LTP:", ce_quote["ltp"])
-    print("PE:", pe_quote["symbol"], "LTP:", pe_quote["ltp"])
-
-    print("\n9. Calculating option Greeks")
-
-    ce_greeks = calculate_option_greeks(
-        spot=spot_price,
-        strike=atm_strike,
-        premium=ce_quote["ltp"],
-        expiry=expiry_date,
-        option_type="CE"
-    )
-
-    pe_greeks = calculate_option_greeks(
-        spot=spot_price,
-        strike=atm_strike,
-        premium=pe_quote["ltp"],
-        expiry=expiry_date,
-        option_type="PE"
-    )
-
-    print("CE Greeks:", ce_greeks)
-    print("PE Greeks:", pe_greeks)
-
-    print("\n10. Generating buying signal")
-
-    signal = generate_options_signal(
-        spot_price=spot_price,
-        spot_ema20=float(ema20),
-        spot_ema50=float(ema50),
-        ce_quote=ce_quote,
-        pe_quote=pe_quote,
-        pcr=pcr_data["pcr"]
-    )
-
-    print("\n11. Calculating hedged selling strategies")
-
-    selling = generate_selling_strategies(
-        chain=chain,
-        quotes=quotes,
-        spot_price=spot_price,
-        lot_size=lot_size
-    )
-
-    if not lot_size_verified:
-        selling["warnings"].append(
-            "Lot size not found in instrument master. "
-            "Per-lot values currently use 1 unit only."
-        )
-
-    print("Selling strategies:", len(selling["strategies"]))
-
-    signal["underlying"] = UNDERLYING
-    signal["spot_price"] = float(spot_price)
-    signal["expiry"] = expiry_date.isoformat()
-    signal["atm_strike"] = float(atm_strike)
-    signal["pcr"] = pcr_data["pcr"]
-
     signal["greeks"] = {
-        "CE": ce_greeks,
-        "PE": pe_greeks
+        "CE": calculate_option_greeks(
+            spot=spot, strike=atm, premium=ce["ltp"],
+            expiry=expiry_date, option_type="CE"
+        ),
+        "PE": calculate_option_greeks(
+            spot=spot, strike=atm, premium=pe["ltp"],
+            expiry=expiry_date, option_type="PE"
+        )
     }
 
-    signal["selling_strategies"] = selling
-
+    signal["underlying"] = underlying
+    signal["spot_price"] = float(spot)
+    signal["expiry"] = expiry_date.isoformat()
+    signal["atm_strike"] = atm
+    signal["pcr"] = pcr_data["pcr"]
+    signal["atm_ce"] = ce
+    signal["atm_pe"] = pe
+    signal["lot_size"] = lot_size if lot_verified else None
     signal["automatic_orders"] = False
 
-    print("\n" + "=" * 60)
-    print("GTI PRO V8 COMPLETE OPTIONS RESULT")
-    print("=" * 60)
-
-    print("Underlying:", UNDERLYING)
-    print("Spot:", spot_price)
-    print("Expiry:", expiry_date)
-    print("ATM:", atm_strike)
-    print("PCR:", pcr_data["pcr"])
-    print("Buying signal:", signal["signal"])
-    print("Confidence:", signal["confidence"])
-    print("Selling strategies:", selling["strategies"])
-    print("CE Greeks:", ce_greeks)
-    print("PE Greeks:", pe_greeks)
-
-    print("\nNo automatic orders placed.")
-    print("COMPLETE OPTIONS SCAN COMPLETED")
+    # Do not calculate per-lot strategies with an unknown lot size.
+    if lot_verified:
+        signal["selling_strategies"] = generate_selling_strategies(
+            chain=chain,
+            quotes=quotes,
+            spot_price=spot,
+            lot_size=lot_size
+        )
+    else:
+        signal["selling_strategies"] = {
+            "strategies": [],
+            "warnings": ["Lot size could not be verified."]
+        }
 
     return signal
 
 
+def run_live_options_scan(batch=0):
+    batch = int(batch)
+
+    if batch < 0:
+        raise ValueError("Batch cannot be negative")
+
+    # Scan one F&O batch first. Do not scan every option chain.
+    fo = run_fo_breakout_scan(batch=batch)
+
+    if fo.get("status") == "error":
+        raise RuntimeError(fo.get("message", "F&O scan failed"))
+
+    rows = fo.get("signals") or fo.get("results") or []
+
+    allowed = {
+        "EARLY_BREAKOUT",
+        "CONFIRMED_BREAKOUT",
+        "EARLY_BREAKDOWN",
+        "CONFIRMED_BREAKDOWN"
+    }
+
+    candidates = {}
+
+    for row in rows:
+        kind = str(row.get("signal", "")).upper()
+
+        if kind not in allowed:
+            continue
+
+        symbol = str(row.get("symbol", "")).upper().strip()
+
+        if symbol.endswith("-EQ"):
+            symbol = symbol[:-3]
+
+        if symbol:
+            candidates[symbol] = kind
+
+    results = []
+    errors = []
+
+    if candidates:
+        universe = get_universe()
+        client = create_client()
+
+        for symbol, fo_signal in candidates.items():
+            try:
+                result = analyse_stock_options(
+                    client, universe, symbol
+                )
+
+                result["fo_signal"] = fo_signal
+                results.append(result)
+
+            except Exception as error:
+                errors.append({
+                    "symbol": symbol,
+                    "message": str(error)
+                })
+
+    return {
+        "status": "success",
+        "batch": batch,
+        "next_batch": fo.get("next_batch"),
+        "scanned_stocks": fo.get("scanned_stocks", 0),
+        "total_stocks": fo.get("total_stocks", 0),
+        "candidate_count": len(candidates),
+        "results": results,
+        "errors": errors,
+        "fo_errors": fo.get("errors") or [],
+        "automatic_orders": False
+    }
+
+
 if __name__ == "__main__":
-    run_live_options_scan()
+    print(run_live_options_scan(batch=0))
