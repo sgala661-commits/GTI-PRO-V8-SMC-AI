@@ -16,42 +16,43 @@ body {
     margin: 0;
     padding: 12px;
     background: #101820;
-    color: white;
+    color: #ffffff;
     font-family: Arial, sans-serif;
 }
 
 h2 {
-    color: #00E5FF;
-    margin: 8px 0 15px;
+    color: #00e5ff;
+    margin: 8px 0 14px;
 }
 
-h3 {
-    color: #00E5FF;
-    margin-top: 8px;
+.panel {
+    background: #17232e;
+    border: 1px solid #304454;
+    border-radius: 9px;
+    padding: 12px;
+    margin-bottom: 14px;
 }
 
 .controls {
     display: flex;
-    gap: 10px;
     flex-wrap: wrap;
-    margin-bottom: 12px;
+    gap: 8px;
+    align-items: center;
 }
 
 select, button {
-    padding: 12px;
+    padding: 10px;
     border-radius: 6px;
-    border: 1px solid #455A64;
+    border: 1px solid #496174;
+    background: #263746;
+    color: white;
     font-size: 14px;
 }
 
-select {
-    background: #1B2836;
-    color: white;
-}
-
 button {
-    background: #00897B;
-    color: white;
+    background: #007f91;
+    border: none;
+    font-weight: bold;
     cursor: pointer;
 }
 
@@ -60,127 +61,72 @@ button:disabled {
     cursor: not-allowed;
 }
 
-#status, #scannerStatus {
-    padding: 12px;
-    margin-bottom: 12px;
-    border-radius: 6px;
-    background: #1B2836;
-    font-size: 13px;
-    line-height: 1.7;
-    overflow-wrap: anywhere;
-}
-
-#chartWrapper {
-    width: 100%;
-    height: 440px;
-    position: relative;
-}
-
 #chart {
     width: 100%;
-    height: 100%;
+    height: 430px;
 }
 
-#markerInfo {
-    margin-top: 12px;
-    padding: 12px;
-    background: #1B2836;
-    border: 1px solid #455A64;
-    border-radius: 6px;
+#statusBox, #scannerStatus, #markerInfo {
+    color: #b8c9d8;
     font-size: 13px;
-    line-height: 1.8;
+    margin-top: 10px;
     overflow-wrap: anywhere;
-}
-
-.info-title {
-    color: #00E5FF;
-    font-weight: bold;
-    margin-bottom: 5px;
-}
-
-.legend {
-    display: flex;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin: 12px 0;
-    font-size: 12px;
-}
-
-.green { color: #00E676; }
-.red { color: #FF5252; }
-.blue { color: #00E5FF; }
-.orange { color: #FF9800; }
-
-.scanner-section {
-    margin-top: 24px;
-    padding: 14px;
-    background: #162330;
-    border: 1px solid #455A64;
-    border-radius: 8px;
-}
-
-.scanner-note {
-    color: #B0BEC5;
-    font-size: 12px;
-    line-height: 1.6;
-    margin-bottom: 12px;
-}
-
-.table-wrap {
-    width: 100%;
-    overflow-x: auto;
 }
 
 table {
     width: 100%;
-    min-width: 850px;
     border-collapse: collapse;
+    min-width: 850px;
     font-size: 12px;
 }
 
 th, td {
-    padding: 11px 8px;
-    border-bottom: 1px solid #344654;
+    border-bottom: 1px solid #344756;
+    padding: 9px 7px;
     text-align: center;
     white-space: nowrap;
 }
 
 th {
-    background: #223343;
-    color: #00E5FF;
+    color: #00e5ff;
+    background: #20313f;
+    position: sticky;
+    top: 0;
 }
 
-.buy {
-    color: #00E676;
-    font-weight: bold;
+.tableWrap {
+    overflow-x: auto;
+    margin-top: 12px;
 }
 
-.sell {
-    color: #FF5252;
-    font-weight: bold;
+.buy { color: #00e676; font-weight: bold; }
+.sell { color: #ff5252; font-weight: bold; }
+.wait { color: #ffd740; font-weight: bold; }
+
+.summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
 }
 
-.wait {
-    color: #FFD740;
-    font-weight: bold;
-}
-
-.error {
-    color: #FF5252;
-}
-
-#scannerSummary {
-    margin: 12px 0;
-    padding: 10px;
-    background: #1B2836;
+.summary span {
+    background: #263746;
     border-radius: 6px;
+    padding: 8px 12px;
     font-size: 13px;
-    line-height: 1.8;
 }
 
-@media(max-width: 600px) {
-    #chartWrapper { height: 390px; }
-    select, button { flex: 1; }
+.sectionTitle {
+    color: #00e5ff;
+    font-weight: bold;
+    margin-bottom: 12px;
+}
+
+#smcInfo {
+    line-height: 1.7;
+    font-size: 13px;
+    color: #c5d5e2;
 }
 </style>
 </head>
@@ -189,73 +135,55 @@ th {
 
 <h2>GTI PRO V8 SMC AI</h2>
 
-<div class="controls">
-    <select id="timeframeSelect">
-        <option value="5M">5 Minute</option>
-        <option value="15M">15 Minute</option>
-    </select>
-
-    <button id="refreshButton">Refresh Chart</button>
-</div>
-
-<div id="status">Connecting to Angel One...</div>
-
-<div class="legend">
-    <span class="blue">EMA 20</span>
-    <span class="orange">EMA 50</span>
-    <span class="green">Bullish</span>
-    <span class="red">Bearish</span>
-</div>
-
-<div id="chartWrapper">
-    <div id="chart"></div>
-</div>
-
-<div id="markerInfo">
-    <div class="info-title">SMC INFORMATION</div>
-    Tap any candle to view details.
-</div>
-
-<!-- =================================
-     CASH SCANNER SECTION
-================================== -->
-
-<div class="scanner-section">
-
-    <h3>GTI PRO V8 - CASH SCANNER</h3>
-
-    <div class="scanner-note">
-        Live NSE Cash Equity Scanner.
-        Scanner ideas only. No automatic orders are placed.
-    </div>
+<div class="panel">
+    <div class="sectionTitle">LIVE MARKET CHART</div>
 
     <div class="controls">
+        <select id="timeframeSelect">
+            <option value="5M">5 Minute</option>
+            <option value="15M">15 Minute</option>
+        </select>
 
+        <button id="refreshButton">REFRESH CHART</button>
+    </div>
+
+    <div id="statusBox">Loading live chart...</div>
+
+    <div id="chart"></div>
+
+    <div id="markerInfo">
+        Tap any candle to view candle details.
+    </div>
+</div>
+
+<div class="panel">
+    <div class="sectionTitle">SMART MONEY CONCEPTS (SMC)</div>
+    <div id="smcInfo">SMC information will appear here.</div>
+</div>
+
+<div class="panel">
+    <div class="sectionTitle">GTI PRO CASH SCANNER</div>
+
+    <div class="controls">
         <select id="cashTimeframe">
-            <option value="5M">5 Minute Scanner</option>
-            <option value="15M">15 Minute Scanner</option>
+            <option value="5M">5 Minute</option>
+            <option value="15M">15 Minute</option>
         </select>
 
         <select id="cashLimit">
-            <option value="2">Scan 2 Stocks</option>
-            <option value="3">Scan 3 Stocks</option>
-            <option value="5">Scan 5 Stocks</option>
+            <option value="2">2 Stocks</option>
+            <option value="3">3 Stocks</option>
+            <option value="5">5 Stocks</option>
         </select>
 
         <button id="scanButton">SCAN NOW</button>
-
     </div>
 
-    <div id="scannerStatus">
-        Scanner ready. Press SCAN NOW to start.
-    </div>
+    <div id="scannerStatus">Ready to scan.</div>
 
-    <div id="scannerSummary">
-        Scanned: 0 | BUY: 0 | SELL: 0 | WAIT: 0
-    </div>
+    <div class="summary" id="scannerSummary"></div>
 
-    <div class="table-wrap">
-
+    <div class="tableWrap">
         <table>
             <thead>
                 <tr>
@@ -269,328 +197,337 @@ th {
                     <th>RSI</th>
                     <th>VWAP</th>
                     <th>Volume Ratio</th>
+                    <th>Reason</th>
                 </tr>
             </thead>
-
             <tbody id="scannerBody">
                 <tr>
-                    <td colspan="10">No scan results yet.</td>
+                    <td colspan="11">Press SCAN NOW to start scanning.</td>
                 </tr>
             </tbody>
         </table>
-
     </div>
-
 </div>
-
 
 <script>
 "use strict";
 
 // =====================================
-// ELEMENTS
+// CHART INITIALIZATION
 // =====================================
 
-const container = document.getElementById("chart");
-const wrapper = document.getElementById("chartWrapper");
-
-const statusBox = document.getElementById("status");
+const chartElement = document.getElementById("chart");
+const statusBox = document.getElementById("statusBox");
 const markerInfo = document.getElementById("markerInfo");
+const smcInfo = document.getElementById("smcInfo");
 
-const timeframeSelect =
-    document.getElementById("timeframeSelect");
+const timeframeSelect = document.getElementById("timeframeSelect");
+const refreshButton = document.getElementById("refreshButton");
 
-const refreshButton =
-    document.getElementById("refreshButton");
+const scannerStatus = document.getElementById("scannerStatus");
+const scannerSummary = document.getElementById("scannerSummary");
+const scannerBody = document.getElementById("scannerBody");
 
-const cashTimeframe =
-    document.getElementById("cashTimeframe");
+const cashTimeframe = document.getElementById("cashTimeframe");
+const cashLimit = document.getElementById("cashLimit");
+const scanButton = document.getElementById("scanButton");
 
-const cashLimit =
-    document.getElementById("cashLimit");
+let chart = null;
+let candleSeries = null;
+let ema20Series = null;
+let ema50Series = null;
+let currentCandles = [];
 
-const scanButton =
-    document.getElementById("scanButton");
+function createChart() {
+    if (!window.LightweightCharts) {
+        statusBox.textContent = "Chart library could not load.";
+        return false;
+    }
 
-const scannerStatus =
-    document.getElementById("scannerStatus");
-
-const scannerSummary =
-    document.getElementById("scannerSummary");
-
-const scannerBody =
-    document.getElementById("scannerBody");
-
-
-// =====================================
-// CHECK CHART LIBRARY
-// =====================================
-
-if (typeof LightweightCharts === "undefined") {
-    statusBox.innerText =
-        "ERROR: Chart library could not load.";
-    throw new Error("LightweightCharts library not loaded");
-}
-
-
-// =====================================
-// INITIALIZE CHART
-// =====================================
-
-const chart = LightweightCharts.createChart(container, {
-
-    width: container.clientWidth,
-    height: wrapper.clientHeight,
-
-    layout: {
-        background: { color: "#101820" },
-        textColor: "#D9E1F2"
-    },
-
-    grid: {
-        vertLines: { color: "#263442" },
-        horzLines: { color: "#263442" }
-    },
-
-    rightPriceScale: {
-        borderColor: "#455A64"
-    },
-
-    timeScale: {
-        timeVisible: true,
-        secondsVisible: false,
-        borderColor: "#455A64"
-    },
-
-    crosshair: {
-        mode: LightweightCharts.CrosshairMode.Normal
-    },
-
-    handleScroll: true,
-    handleScale: true
-});
-
-
-// =====================================
-// CANDLE SERIES
-// =====================================
-
-const candles = chart.addCandlestickSeries({
-    upColor: "#00C853",
-    downColor: "#FF5252",
-    borderUpColor: "#00C853",
-    borderDownColor: "#FF5252",
-    wickUpColor: "#00C853",
-    wickDownColor: "#FF5252"
-});
-
-
-// =====================================
-// EMA 20
-// =====================================
-
-const ema20 = chart.addLineSeries({
-    color: "#00E5FF",
-    lineWidth: 2,
-    title: "EMA 20",
-    lastValueVisible: false,
-    priceLineVisible: false
-});
-
-
-// =====================================
-// EMA 50
-// =====================================
-
-const ema50 = chart.addLineSeries({
-    color: "#FF9800",
-    lineWidth: 2,
-    title: "EMA 50",
-    lastValueVisible: false,
-    priceLineVisible: false
-});
-
-
-// =====================================
-// VARIABLES
-// =====================================
-
-let lastCandles = [];
-let lastOverlays = {};
-let lastVolumeData = [];
-
-let chartLoaded = false;
-let requestNumber = 0;
-
-
-// =====================================
-// INFORMATION DISPLAY
-// =====================================
-
-function showInfo(title, lines) {
-
-    markerInfo.replaceChildren();
-
-    const heading = document.createElement("div");
-    heading.className = "info-title";
-    heading.textContent = title;
-
-    markerInfo.appendChild(heading);
-
-    lines.forEach(function(line) {
-        const row = document.createElement("div");
-        row.textContent = line;
-        markerInfo.appendChild(row);
+    chart = LightweightCharts.createChart(chartElement, {
+        width: chartElement.clientWidth,
+        height: 430,
+        layout: {
+            background: { color: "#101820" },
+            textColor: "#d9e2ec"
+        },
+        grid: {
+            vertLines: { color: "#243442" },
+            horzLines: { color: "#243442" }
+        },
+        rightPriceScale: {
+            borderColor: "#526575"
+        },
+        timeScale: {
+            borderColor: "#526575",
+            timeVisible: true,
+            secondsVisible: false
+        },
+        crosshair: {
+            mode: LightweightCharts.CrosshairMode.Normal
+        }
     });
+
+    candleSeries = chart.addCandlestickSeries({
+        upColor: "#00c853",
+        downColor: "#ff5252",
+        borderUpColor: "#00c853",
+        borderDownColor: "#ff5252",
+        wickUpColor: "#00c853",
+        wickDownColor: "#ff5252"
+    });
+
+    ema20Series = chart.addLineSeries({
+        color: "#00e5ff",
+        lineWidth: 2,
+        title: "EMA 20"
+    });
+
+    ema50Series = chart.addLineSeries({
+        color: "#ff9800",
+        lineWidth: 2,
+        title: "EMA 50"
+    });
+
+    chart.subscribeClick(function(param) {
+        if (!param || !param.time || !param.seriesData) return;
+
+        const candle = param.seriesData.get(candleSeries);
+
+        if (candle) {
+            markerInfo.textContent =
+                "Candle | Open: " + candle.open +
+                " | High: " + candle.high +
+                " | Low: " + candle.low +
+                " | Close: " + candle.close;
+        }
+    });
+
+    window.addEventListener("resize", function() {
+        if (chart) {
+            chart.applyOptions({
+                width: chartElement.clientWidth
+            });
+        }
+    });
+
+    return true;
 }
 
+// =====================================
+// HELPER FUNCTIONS
+// =====================================
 
-// =====================================
-// PRICE FORMAT
-// =====================================
+function toChartTime(value) {
+    if (typeof value === "number") {
+        return Math.floor(value > 1000000000000 ? value / 1000 : value);
+    }
+
+    if (typeof value === "string") {
+        const parsed = Date.parse(value);
+        if (Number.isFinite(parsed)) {
+            return Math.floor(parsed / 1000);
+        }
+    }
+
+    return null;
+}
+
+function validNumber(value) {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+}
 
 function formatPrice(value) {
-
-    const number = Number(value);
-
-    if (!Number.isFinite(number)) {
-        return "N/A";
-    }
-
-    return number.toFixed(2);
+    const n = validNumber(value);
+    return n === null ? "-" : n.toFixed(2);
 }
 
+function getArray(value) {
+    return Array.isArray(value) ? value : [];
+}
 
 // =====================================
-// BUILD SMC MARKERS
+// SMC INFORMATION
 // =====================================
 
-function buildMarkers(overlays, data) {
+function showSMC(data) {
+    const overlays = data.overlays || {};
 
-    const groups = new Map();
-    const details = {};
+    const structure = getArray(overlays.structure);
+    const orderBlocks = getArray(overlays.order_blocks);
+    const gaps = getArray(overlays.fair_value_gaps);
+    const sweeps = getArray(overlays.liquidity_sweeps);
+    const equalLevels = getArray(overlays.equal_levels);
 
-    function addEvent(item, label, bullish) {
-
-        const index = Number(item.index);
-
-        if (
-            !Number.isInteger(index) ||
-            index < 0 ||
-            index >= data.length
-        ) {
-            return;
-        }
-
-        const time = data[index].time;
-
-        if (!details[time]) {
-            details[time] = [];
-        }
-
-        details[time].push({
-            label: label,
-            item: item
-        });
-
-        if (!groups.has(index)) {
-            groups.set(index, []);
-        }
-
-        groups.get(index).push({
-            bullish: bullish
-        });
-    }
-
-    (overlays.structure || []).forEach(function(item) {
-
-        const type = String(item.type || "").toUpperCase();
-
-        addEvent(
-            item,
-            type.includes("CHOCH") ? "CHoCH" : "BOS",
-            type.includes("BULLISH")
-        );
-    });
-
-    (overlays.liquidity_sweeps || []).forEach(function(item) {
-
-        const type = String(item.type || "").toUpperCase();
-        const bullish = type.includes("SELL_SIDE");
-
-        addEvent(
-            item,
-            bullish ? "SSL" : "BSL",
-            bullish
-        );
-    });
+    smcInfo.textContent =
+        "Market Structure: " + structure.length +
+        " | Order Blocks: " + orderBlocks.length +
+        " | Fair Value Gaps: " + gaps.length +
+        " | Liquidity Sweeps: " + sweeps.length +
+        " | Equal Levels: " + equalLevels.length;
 
     const markers = [];
 
-    [...groups.entries()]
-        .sort(function(a, b) {
-            return a[0] - b[0];
-        })
-        .slice(-8)
-        .forEach(function(entry) {
+    function addMarkers(items, label, position, color) {
+        items.forEach(function(item) {
+            const rawTime = item.time || item.timestamp;
+            const time = toChartTime(rawTime);
 
-            const index = entry[0];
-            const events = entry[1];
-
-            const bullishCount = events.filter(
-                function(event) {
-                    return event.bullish;
-                }
-            ).length;
-
-            const bearishCount = events.length - bullishCount;
-
-            let position = "aboveBar";
-            let color = "#FFD740";
-            let shape = "circle";
-
-            if (bullishCount > bearishCount) {
-                position = "belowBar";
-                color = "#00E676";
-                shape = "arrowUp";
-            } else if (bearishCount > bullishCount) {
-                position = "aboveBar";
-                color = "#FF5252";
-                shape = "arrowDown";
-            }
+            if (!time) return;
 
             markers.push({
-                time: data[index].time,
+                time: time,
                 position: position,
                 color: color,
-                shape: shape,
-                text: ""
+                shape: position === "belowBar" ? "arrowUp" : "arrowDown",
+                text: label
             });
         });
+    }
 
-    return {
-        markers: markers,
-        details: details
-    };
+    addMarkers(structure, "Structure", "aboveBar", "#ff9800");
+    addMarkers(sweeps, "Liquidity Sweep", "belowBar", "#e040fb");
+    addMarkers(equalLevels, "Equal Level", "aboveBar", "#00bcd4");
+
+    try {
+        candleSeries.setMarkers(markers.sort(function(a, b) {
+            return a.time - b.time;
+        }));
+    } catch (error) {
+        console.log("SMC marker display:", error);
+    }
 }
 
-
 // =====================================
-// LOAD CHART DATA
+// LOAD LIVE CHART
 // =====================================
 
 async function loadChart() {
+    if (!chart && !createChart()) return;
 
-    const thisRequest = ++requestNumber;
+    statusBox.textContent = "Loading Angel One live data...";
 
     refreshButton.disabled = true;
-    statusBox.innerText = "Loading Angel One market data...";
 
     try {
-
         const timeframe = timeframeSelect.value;
 
-        const url = "/api/chart?timeframe=" +
+        const response = await fetch(
+            "/api/chart?timeframe=" + encodeURIComponent(timeframe),
+            { cache: "no-store" }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || data.error || "Chart API failed");
+        }
+
+        if (!Array.isArray(data.candles) || data.candles.length === 0) {
+            throw new Error("No candle data received.");
+        }
+
+        currentCandles = data.candles;
+
+        const candles = data.candles.map(function(item) {
+            return {
+                time: toChartTime(item.time),
+                open: validNumber(item.open),
+                high: validNumber(item.high),
+                low: validNumber(item.low),
+                close: validNumber(item.close)
+            };
+        }).filter(function(item) {
+            return item.time &&
+                item.open !== null &&
+                item.high !== null &&
+                item.low !== null &&
+                item.close !== null;
+        });
+
+        candleSeries.setData(candles);
+
+        const ema = getArray(data.ema);
+
+        ema20Series.setData(
+            ema.map(function(item) {
+                return {
+                    time: toChartTime(item.time),
+                    value: validNumber(item.EMA_20)
+                };
+            }).filter(function(item) {
+                return item.time && item.value !== null;
+            })
+        );
+
+        ema50Series.setData(
+            ema.map(function(item) {
+                return {
+                    time: toChartTime(item.time),
+                    value: validNumber(item.EMA_50)
+                };
+            }).filter(function(item) {
+                return item.time && item.value !== null;
+            })
+        );
+
+        showSMC(data);
+
+        chart.timeScale().fitContent();
+
+        const signal = data.signal || {};
+
+        statusBox.textContent =
+            "LIVE DATA: " + (data.source || "Angel One") +
+            " | Candles: " + candles.length +
+            " | Signal: " + (signal.signal || "WAIT");
+
+    } catch (error) {
+        console.error(error);
+        statusBox.textContent = "Chart Error: " + error.message;
+    } finally {
+        refreshButton.disabled = false;
+    }
+}
+
+// =====================================
+// CASH SCANNER HELPERS
+// =====================================
+
+function createCell(row, value, className) {
+    const cell = document.createElement("td");
+    cell.textContent =
+        value === null || value === undefined ? "-" : String(value);
+
+    if (className) cell.className = className;
+
+    row.appendChild(cell);
+}
+
+function safeNumber(value) {
+    const number = Number(value);
+    return Number.isFinite(number) ? number.toFixed(2) : "-";
+}
+
+// =====================================
+// RUN CASH SCANNER
+// =====================================
+
+async function runCashScanner() {
+    scanButton.disabled = true;
+    scannerStatus.textContent = "Scanning NSE cash stocks. Please wait...";
+    scannerSummary.replaceChildren();
+    scannerBody.replaceChildren();
+
+    const timeframe = cashTimeframe.value;
+    const limit = cashLimit.value;
+
+    try {
+        const url =
+            "/api/scanner/cash?limit=" +
+            encodeURIComponent(limit) +
+            "&timeframe=" +
             encodeURIComponent(timeframe);
 
         const response = await fetch(url, {
@@ -600,325 +537,104 @@ async function loadChart() {
 
         const data = await response.json();
 
-        if (thisRequest !== requestNumber) {
+        if (!response.ok || data.status === "error") {
+            throw new Error(
+                data.message || data.error || "Cash scanner API failed"
+            );
+        }
+
+        const results = getArray(data.results);
+
+        if (results.length === 0) {
+            scannerStatus.textContent = "No scanner results received.";
+
+            const row = document.createElement("tr");
+            createCell(row, "No data available.");
+            row.firstChild.colSpan = 11;
+            scannerBody.appendChild(row);
             return;
         }
 
-        if (!response.ok) {
-            throw new Error(
-                data.message || "API Error: " + response.status
-            );
-        }
+        scannerStatus.textContent =
+            "Scan completed | " + (data.scanned || results.length) +
+            " stocks scanned | Timeframe: " + timeframe;
 
-        if (data.status !== "success") {
-            throw new Error(
-                data.message || "Angel One API failed"
-            );
-        }
+        const summaryItems = [
+            "BUY: " + (data.buy_count || 0),
+            "SELL: " + (data.sell_count || 0),
+            "WAIT: " + (data.wait_count || 0),
+            "Failed: " + (data.failed || 0)
+        ];
 
-        if (
-            !Array.isArray(data.candles) ||
-            data.candles.length === 0
-        ) {
-            throw new Error("No candle data received");
-        }
-
-        const validCandles = data.candles.filter(function(item) {
-
-            return (
-                Number.isFinite(Number(item.time)) &&
-                Number.isFinite(Number(item.open)) &&
-                Number.isFinite(Number(item.high)) &&
-                Number.isFinite(Number(item.low)) &&
-                Number.isFinite(Number(item.close))
-            );
-
-        }).map(function(item) {
-
-            return {
-                time: Number(item.time),
-                open: Number(item.open),
-                high: Number(item.high),
-                low: Number(item.low),
-                close: Number(item.close)
-            };
+        summaryItems.forEach(function(value) {
+            const span = document.createElement("span");
+            span.textContent = value;
+            scannerSummary.appendChild(span);
         });
 
-        if (validCandles.length === 0) {
-            throw new Error("Invalid OHLC candle data");
+        results.forEach(function(item) {
+            const row = document.createElement("tr");
+
+            const signal = String(item.signal || "WAIT").toUpperCase();
+
+            let signalClass = "wait";
+
+            if (signal === "BUY") signalClass = "buy";
+            if (signal === "SELL") signalClass = "sell";
+
+            const score = signal === "BUY"
+                ? item.buy_score
+                : item.sell_score;
+
+            createCell(row, item.symbol);
+            createCell(row, signal, signalClass);
+            createCell(row, score);
+            createCell(row, safeNumber(item.price));
+            createCell(row, safeNumber(item.entry));
+            createCell(row, safeNumber(item.stop_loss));
+            createCell(row, safeNumber(item.target));
+            createCell(row, safeNumber(item.rsi));
+            createCell(row, safeNumber(item.vwap));
+            createCell(row, safeNumber(item.volume_ratio));
+            createCell(row, item.reason || "-");
+
+            scannerBody.appendChild(row);
+        });
+
+        if (Array.isArray(data.errors) && data.errors.length > 0) {
+            scannerStatus.textContent +=
+                " | Errors: " + data.errors.length;
         }
-
-        const candleMap = new Map();
-
-        validCandles.forEach(function(item) {
-            candleMap.set(item.time, item);
-        });
-
-        const cleanCandles = [...candleMap.values()]
-            .sort(function(a, b) {
-                return a.time - b.time;
-            });
-
-        candles.setData(cleanCandles);
-        lastCandles = cleanCandles;
-
-        const ema20Data = [];
-        const ema50Data = [];
-
-        (data.ema || []).forEach(function(item) {
-
-            const time = Number(item.time);
-
-            if (!Number.isFinite(time)) {
-                return;
-            }
-
-            if (
-                item.EMA_20 !== null &&
-                item.EMA_20 !== undefined &&
-                Number.isFinite(Number(item.EMA_20))
-            ) {
-                ema20Data.push({
-                    time: time,
-                    value: Number(item.EMA_20)
-                });
-            }
-
-            if (
-                item.EMA_50 !== null &&
-                item.EMA_50 !== undefined &&
-                Number.isFinite(Number(item.EMA_50))
-            ) {
-                ema50Data.push({
-                    time: time,
-                    value: Number(item.EMA_50)
-                });
-            }
-        });
-
-        ema20.setData(ema20Data);
-        ema50.setData(ema50Data);
-
-        lastOverlays = data.overlays || {};
-
-        const markerResult = buildMarkers(
-            lastOverlays,
-            cleanCandles
-        );
-
-        candles.setMarkers(markerResult.markers);
-
-        window.gtiMarkerDetails = markerResult.details;
-
-        lastVolumeData = data.volume || data.volumes || [];
-
-        window.gtiVolumeData = lastVolumeData;
-
-        chart.timeScale().fitContent();
-        chartLoaded = true;
-
-        const signal =
-            data.signal && data.signal.signal
-                ? data.signal.signal
-                : "NO SIGNAL";
-
-        statusBox.innerText =
-            "Status: LIVE DATA" +
-            " | Source: " + (data.source || "UNKNOWN") +
-            " | Symbol: " + (data.symbol || "360ONE-EQ") +
-            " | Timeframe: " + timeframe +
-            " | Signal: " + signal +
-            " | Candles: " + cleanCandles.length;
-
-        showInfo(
-            "GTI PRO V8 MARKET INFORMATION",
-            [
-                "Source: " + (data.source || "UNKNOWN"),
-                "Symbol: " + (data.symbol || "360ONE-EQ"),
-                "Timeframe: " + timeframe,
-                "Candles received: " + cleanCandles.length,
-                "Signal: " + signal,
-                "SMC markers: " + markerResult.markers.length,
-                "Live chart loaded successfully."
-            ]
-        );
 
     } catch (error) {
+        console.error(error);
+        scannerStatus.textContent = "Scanner Error: " + error.message;
 
-        console.error("GTI PRO V8 ERROR:", error);
-
-        if (thisRequest === requestNumber) {
-
-            chartLoaded = false;
-
-            statusBox.innerText =
-                "Chart Error: " + error.message;
-
-            showInfo(
-                "CHART ERROR",
-                [
-                    error.message,
-                    "Please check Angel One API and Render logs."
-                ]
-            );
-        }
+        const row = document.createElement("tr");
+        createCell(row, error.message);
+        row.firstChild.colSpan = 11;
+        scannerBody.appendChild(row);
 
     } finally {
-
-        if (thisRequest === requestNumber) {
-            refreshButton.disabled = false;
-        }
+        scanButton.disabled = false;
     }
 }
 
-
 // =====================================
-// CANDLE CLICK DETAILS
-// =====================================
-
-chart.subscribeClick(function(param) {
-
-    if (!param.time || !chartLoaded) {
-        return;
-    }
-
-    const candle = lastCandles.find(function(item) {
-        return item.time === Number(param.time);
-    });
-
-    if (!candle) {
-        return;
-    }
-
-    const lines = [
-        "Date / Time: " +
-        new Date(candle.time * 1000).toLocaleString("en-IN"),
-
-        "Open: " + formatPrice(candle.open),
-        "High: " + formatPrice(candle.high),
-        "Low: " + formatPrice(candle.low),
-        "Close: " + formatPrice(candle.close)
-    ];
-
-    const volume = lastVolumeData.find(function(item) {
-        return Number(item.time) === candle.time;
-    });
-
-    if (volume) {
-        lines.push("Volume: " + volume.volume);
-    }
-
-    const events =
-        window.gtiMarkerDetails &&
-        window.gtiMarkerDetails[candle.time]
-            ? window.gtiMarkerDetails[candle.time]
-            : [];
-
-    if (events.length) {
-
-        lines.push("");
-        lines.push("SMC EVENTS:");
-
-        events.forEach(function(event) {
-
-            lines.push(
-                event.label + " | " +
-                String(event.item.type || "UNKNOWN")
-            );
-
-            if (event.item.price !== undefined) {
-                lines.push(
-                    "Price: " + formatPrice(event.item.price)
-                );
-            }
-        });
-
-    } else {
-        lines.push("");
-        lines.push("No BOS / CHoCH / liquidity event on this candle.");
-    }
-
-    const candleIndex = lastCandles.indexOf(candle);
-
-    const zones = [
-        ...(lastOverlays.fair_value_gaps || []),
-        ...(lastOverlays.order_blocks || [])
-    ].filter(function(zone) {
-        return Number(zone.index) === candleIndex;
-    });
-
-    if (zones.length) {
-
-        lines.push("");
-        lines.push("SMC ZONES:");
-
-        zones.forEach(function(zone) {
-
-            lines.push(String(zone.type || "ZONE"));
-
-            lines.push(
-                "High: " + formatPrice(zone.high) +
-                " | Low: " + formatPrice(zone.low)
-            );
-
-            lines.push(
-                "Status: " +
-                (zone.mitigated ? "MITIGATED" : "ACTIVE")
-            );
-        });
-    }
-
-    showInfo("CANDLE / SMC DETAILS", lines);
-});
-
-
-// =====================================
-// CASH SCANNER HELPERS
+// BUTTON EVENTS
 // =====================================
 
-function safeNumber(value) {
+refreshButton.addEventListener("click", loadChart);
+scanButton.addEventListener("click", runCashScanner);
 
-    const number = Number(value);
-
-    return Number.isFinite(number)
-        ? number.toFixed(2)
-        : "-";
-}
-
-function createCell(row, value, className) {
-
-    const cell = document.createElement("td");
-    cell.textContent = value === null || value === undefined
-        ? "-"
-        : String(value);
-
-    if (className) {
-        cell.className = className;
-    }
-
-    row.appendChild(cell);
-}
-
+timeframeSelect.addEventListener("change", loadChart);
 
 // =====================================
-// RUN CASH SCANNER
+// START APPLICATION
 // =====================================
 
-async function runCashScanner() {
+loadChart();
 
-    scanButton.disabled = true;
-
-    scannerStatus.textContent =
-        "Scanning NSE cash stocks. Please wait...";
-
-    scannerBody.replaceChildren();
-
-    const timeframe = cashTimeframe.value;
-    const limit = cashLimit.value;
-
-    try {
-
-        const url =
-            "/api/scanner/cash?limit=" +
-            encodeURIComponent(limit) +
-            "
+</script>
+</body>
+</html>
