@@ -6,6 +6,7 @@ from flask import Flask, render_template, jsonify, request
 from chart_api import chart_api
 from scanner import run_cash_scan
 from options_live_scanner import run_live_options_scan
+from fo_breakout_scanner import run_fo_breakout_scan
 
 
 app = Flask(__name__)
@@ -27,21 +28,18 @@ def health():
 
 
 # ==========================================
-# GTI PRO V8 - CASH SCANNER API
+# CASH SCANNER API
 # ==========================================
 
 @app.route("/api/scanner/cash", methods=["GET"])
 def cash_scanner_api():
 
     timeframe = request.args.get(
-        "timeframe",
-        "5M"
+        "timeframe", "5M"
     ).upper()
 
     try:
-        limit = int(
-            request.args.get("limit", "2")
-        )
+        limit = int(request.args.get("limit", "2"))
 
         if limit < 1 or limit > 5:
             return jsonify({
@@ -72,7 +70,7 @@ def cash_scanner_api():
 
 
 # ==========================================
-# GTI PRO V8 - LIVE OPTIONS SCANNER API
+# LIVE OPTIONS SCANNER API
 # ==========================================
 
 @app.route("/api/scanner/options", methods=["GET"])
@@ -94,6 +92,38 @@ def options_scanner_api():
         return jsonify({
             "status": "error",
             "scanner": "GTI PRO V8 OPTIONS",
+            "message": str(error),
+            "automatic_orders": False
+        }), 503
+
+
+# ==========================================
+# ALL F&O STOCK EARLY BREAKOUT SCANNER
+# ==========================================
+
+@app.route("/api/scanner/fo-breakout", methods=["GET"])
+def fo_breakout_scanner_api():
+
+    try:
+        batch = int(request.args.get("batch", "0"))
+
+        if batch < 0:
+            return jsonify({
+                "status": "error",
+                "message": "Batch cannot be negative"
+            }), 400
+
+        result = run_fo_breakout_scan(
+            batch=batch
+        )
+
+        return jsonify(result)
+
+    except Exception as error:
+
+        return jsonify({
+            "status": "error",
+            "scanner": "GTI PRO V8 F&O EARLY SCANNER",
             "message": str(error),
             "automatic_orders": False
         }), 503
