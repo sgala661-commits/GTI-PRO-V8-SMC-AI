@@ -7,8 +7,8 @@ import pandas as pd
 from universe import get_universe
 from market_data import create_client, get_historical_candles
 from live_options import get_spot_price
-from options_scanner import select_option_contracts
 from options_signal_engine import generate_options_signal
+from options_greeks import calculate_option_greeks
 
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -17,7 +17,6 @@ UNDERLYING = "360ONE"
 CASH_SYMBOL = "360ONE-EQ"
 CANDLE_INTERVAL = "FIVE_MINUTE"
 CANDLE_DAYS = 5
-STRIKE_COUNT = 5
 BATCH_SIZE = 50
 
 
@@ -73,12 +72,6 @@ def get_expiry_chain(options, underlying):
 
 
 def get_full_quotes_batch(client, contracts):
-    """
-    Fetch the complete selected expiry chain in batches.
-    If any contract is missing, stop instead of calculating
-    PCR from an incomplete chain.
-    """
-
     quotes_by_token = {}
 
     tokens = (
@@ -178,7 +171,6 @@ def calculate_full_expiry_pcr(chain, quotes):
 def get_atm_quotes(chain, quotes, spot_price):
     data = chain.copy()
 
-    # Angel One master strike is stored multiplied by 100.
     data["strike"] = pd.to_numeric(
         data["strike"], errors="coerce"
     ) / 100.0
@@ -223,7 +215,7 @@ def get_atm_quotes(chain, quotes, spot_price):
 
 def run_live_options_scan():
     print("=" * 60)
-    print("GTI PRO V8 - LIVE OPTIONS INTEGRATION")
+    print("GTI PRO V8 - LIVE OPTIONS + GREEKS")
     print("=" * 60)
 
     print("\n1. Loading Angel One universe")
@@ -265,9 +257,7 @@ def run_live_options_scan():
     )
 
     if len(candles) < 50:
-        raise ValueError(
-            "Not enough candles for EMA 20/50"
-        )
+        raise ValueError("Not enough candles for EMA 20/50")
 
     close = candles["close"]
 
@@ -291,8 +281,10 @@ def run_live_options_scan():
         UNDERLYING
     )
 
+    expiry_date = expiry.date()
+
     print("Underlying:", UNDERLYING)
-    print("Expiry:", expiry.date())
+    print("Expiry:", expiry_date)
     print("Expiry contracts:", len(chain))
 
     print("\n6. Fetching full expiry option quotes")
@@ -330,7 +322,28 @@ def run_live_options_scan():
     print("CE:", ce_quote["symbol"], "LTP:", ce_quote["ltp"])
     print("PE:", pe_quote["symbol"], "LTP:", pe_quote["ltp"])
 
-    print("\n9. Generating live options signal")
+    print("\n9. Calculating option Greeks")
+
+    ce_greeks = calculate_option_greeks(
+        spot=spot_price,
+        strike=atm_strike,
+        premium=ce_quote["ltp"],
+        expiry=expiry_date,
+        option_type="CE"
+    )
+
+    pe_greeks = calculate_option_greeks(
+        spot=spot_price,
+        strike=atm_strike,
+        premium=pe_quote["ltp"],
+        expiry=expiry_date,
+        option_type="PE"
+    )
+
+    print("CE Greeks:", ce_greeks)
+    print("PE Greeks:", pe_greeks)
+
+    print("\n10. Generating live options signal")
 
     signal = generate_options_signal(
         spot_price=spot_price,
@@ -341,24 +354,35 @@ def run_live_options_scan():
         pcr=pcr_data["pcr"]
     )
 
+    signal["underlying"] = UNDERLYING
+    signal["spot_price"] = float(spot_price)
+    signal["expiry"] = expiry_date.isoformat()
+    signal["atm_strike"] = float(atm_strike)
+    signal["pcr"] = pcr_data["pcr"]
+
+    signal["greeks"] = {
+        "CE": ce_greeks,
+        "PE": pe_greeks
+    }
+
     print("\n" + "=" * 60)
     print("GTI PRO V8 LIVE OPTIONS RESULT")
     print("=" * 60)
 
     print("Underlying:", UNDERLYING)
     print("Spot:", spot_price)
-    print("Expiry:", expiry.date())
+    print("Expiry:", expiry_date)
     print("ATM:", atm_strike)
     print("PCR:", pcr_data["pcr"])
     print("Signal:", signal["signal"])
     print("Confidence:", signal["confidence"])
-    print("CE Score:", signal.get("ce_score", 0))
-    print("PE Score:", signal.get("pe_score", 0))
+    print("CE Greeks:", ce_greeks)
+    print("PE Greeks:", pe_greeks)
     print("Reasons:", signal["reason"])
     print("Warnings:", signal["warnings"])
 
     print("\nNo automatic orders placed.")
-    print("LIVE OPTIONS SCAN COMPLETED")
+    print("LIVE OPTIONS + GREEKS SCAN COMPLETED")
 
     return signal
 
