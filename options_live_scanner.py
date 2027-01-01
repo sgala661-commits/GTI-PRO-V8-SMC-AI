@@ -9,6 +9,7 @@ from market_data import create_client, get_historical_candles
 from live_options import get_spot_price
 from options_signal_engine import generate_options_signal
 from options_greeks import calculate_option_greeks
+from options_selling_engine import generate_selling_strategies
 
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -69,6 +70,32 @@ def get_expiry_chain(options, underlying):
         raise ValueError("Selected expiry chain is empty")
 
     return chain, expiry
+
+
+def get_contract_lot_size(chain):
+    possible_columns = [
+        "lotsize",
+        "lot_size",
+        "lotSize",
+        "market_lot",
+        "marketLot"
+    ]
+
+    for column in possible_columns:
+        if column in chain.columns:
+            values = pd.to_numeric(
+                chain[column], errors="coerce"
+            ).dropna()
+
+            values = values[values > 0]
+
+            if not values.empty:
+                unique_values = values.unique()
+
+                if len(unique_values) == 1:
+                    return int(unique_values[0]), True
+
+    return 1, False
 
 
 def get_full_quotes_batch(client, contracts):
@@ -215,7 +242,7 @@ def get_atm_quotes(chain, quotes, spot_price):
 
 def run_live_options_scan():
     print("=" * 60)
-    print("GTI PRO V8 - LIVE OPTIONS + GREEKS")
+    print("GTI PRO V8 - OPTIONS BUYING + SELLING + GREEKS")
     print("=" * 60)
 
     print("\n1. Loading Angel One universe")
@@ -287,6 +314,11 @@ def run_live_options_scan():
     print("Expiry:", expiry_date)
     print("Expiry contracts:", len(chain))
 
+    lot_size, lot_size_verified = get_contract_lot_size(chain)
+
+    print("Lot size:", lot_size)
+    print("Lot size verified:", lot_size_verified)
+
     print("\n6. Fetching full expiry option quotes")
 
     quotes = get_full_quotes_batch(
@@ -343,7 +375,7 @@ def run_live_options_scan():
     print("CE Greeks:", ce_greeks)
     print("PE Greeks:", pe_greeks)
 
-    print("\n10. Generating live options signal")
+    print("\n10. Generating buying signal")
 
     signal = generate_options_signal(
         spot_price=spot_price,
@@ -353,6 +385,23 @@ def run_live_options_scan():
         pe_quote=pe_quote,
         pcr=pcr_data["pcr"]
     )
+
+    print("\n11. Calculating hedged selling strategies")
+
+    selling = generate_selling_strategies(
+        chain=chain,
+        quotes=quotes,
+        spot_price=spot_price,
+        lot_size=lot_size
+    )
+
+    if not lot_size_verified:
+        selling["warnings"].append(
+            "Lot size not found in instrument master. "
+            "Per-lot values currently use 1 unit only."
+        )
+
+    print("Selling strategies:", len(selling["strategies"]))
 
     signal["underlying"] = UNDERLYING
     signal["spot_price"] = float(spot_price)
@@ -365,8 +414,12 @@ def run_live_options_scan():
         "PE": pe_greeks
     }
 
+    signal["selling_strategies"] = selling
+
+    signal["automatic_orders"] = False
+
     print("\n" + "=" * 60)
-    print("GTI PRO V8 LIVE OPTIONS RESULT")
+    print("GTI PRO V8 COMPLETE OPTIONS RESULT")
     print("=" * 60)
 
     print("Underlying:", UNDERLYING)
@@ -374,15 +427,14 @@ def run_live_options_scan():
     print("Expiry:", expiry_date)
     print("ATM:", atm_strike)
     print("PCR:", pcr_data["pcr"])
-    print("Signal:", signal["signal"])
+    print("Buying signal:", signal["signal"])
     print("Confidence:", signal["confidence"])
+    print("Selling strategies:", selling["strategies"])
     print("CE Greeks:", ce_greeks)
     print("PE Greeks:", pe_greeks)
-    print("Reasons:", signal["reason"])
-    print("Warnings:", signal["warnings"])
 
     print("\nNo automatic orders placed.")
-    print("LIVE OPTIONS + GREEKS SCAN COMPLETED")
+    print("COMPLETE OPTIONS SCAN COMPLETED")
 
     return signal
 
