@@ -777,3 +777,48 @@ async function runOptions(start){
     " | Completed "+optScanned+" stocks. Please wait.");
 
    const d=await api("/api/scanner/options?batch="+batch);
+   const r=d.result||{};
+
+   optResults.push(...arr(r.results));
+   optErrors.push(...arr(r.errors));
+   optFOErrors+=arr(r.fo_errors).length;
+   optScanned+=Number(r.scanned_stocks||0);
+   optTotal=Number(r.total_stocks||optTotal);
+   optCandidates+=Number(r.candidate_count||0);
+
+   const next=r.next_batch??null;
+
+   if(next!==null && Number(next)<=Number(batch)){
+    throw Error("Invalid next batch");
+   }
+
+   optNext=next;
+   batch=next;
+   renderOptions();
+  }
+
+  set("optionsStatus","Options scan completed.");
+
+ }catch(e){
+  optNext=batch;
+  set("optionsStatus","Scan paused: "+e.message);
+ }finally{
+  optBusy=false;
+  $("optionsScanButton").disabled=false;
+  $("optionsResumeButton").disabled=optNext===null;
+ }
+}
+
+$("refreshButton").addEventListener("click",loadChart);
+$("timeframeSelect").addEventListener("change",loadChart);
+$("scanButton").addEventListener("click",runCash);
+$("foScanButton").addEventListener("click",()=>runFO(0));
+$("foNextButton").addEventListener("click",()=>runFO(foNext));
+$("optionsScanButton").addEventListener("click",()=>runOptions(0));
+$("optionsResumeButton").addEventListener("click",()=>runOptions(optNext));
+
+loadChart();
+
+</script>
+</body>
+</html>
