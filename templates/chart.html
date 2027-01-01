@@ -20,10 +20,7 @@ body {
     font-family: Arial, sans-serif;
 }
 
-h2 {
-    color: #00e5ff;
-    margin: 8px 0 14px;
-}
+h2 { color: #00e5ff; margin: 8px 0 14px; }
 
 .panel {
     background: #17232e;
@@ -56,17 +53,12 @@ button {
     cursor: pointer;
 }
 
-button:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
+button:disabled { opacity: 0.5; cursor: not-allowed; }
 
-#chart {
-    width: 100%;
-    height: 430px;
-}
+#chart { width: 100%; height: 430px; }
 
-#statusBox, #scannerStatus, #markerInfo {
+#statusBox, #scannerStatus, #markerInfo,
+#optionsStatus {
     color: #b8c9d8;
     font-size: 13px;
     margin-top: 10px;
@@ -94,10 +86,7 @@ th {
     top: 0;
 }
 
-.tableWrap {
-    overflow-x: auto;
-    margin-top: 12px;
-}
+.tableWrap { overflow-x: auto; margin-top: 12px; }
 
 .buy { color: #00e676; font-weight: bold; }
 .sell { color: #ff5252; font-weight: bold; }
@@ -128,12 +117,90 @@ th {
     font-size: 13px;
     color: #c5d5e2;
 }
+
+.metricGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 9px;
+    margin-top: 12px;
+}
+
+.metric {
+    background: #263746;
+    border: 1px solid #3b5263;
+    border-radius: 7px;
+    padding: 11px;
+    min-width: 0;
+}
+
+.metric small {
+    display: block;
+    color: #aebfcd;
+    margin-bottom: 7px;
+    font-size: 11px;
+}
+
+.metric strong {
+    font-size: 17px;
+    overflow-wrap: anywhere;
+}
+
+.subTitle {
+    color: #00e5ff;
+    margin: 18px 0 8px;
+    font-size: 14px;
+}
+
+.strategyCard {
+    background: #20313f;
+    border: 1px solid #405667;
+    border-radius: 8px;
+    padding: 12px;
+    margin-top: 12px;
+}
+
+.strategyCard h4 {
+    color: #00e5ff;
+    margin: 0 0 10px;
+}
+
+.strategyStats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 8px;
+    margin: 10px 0;
+}
+
+.strategyStats div {
+    background: #17232e;
+    border-radius: 6px;
+    padding: 9px;
+    font-size: 12px;
+}
+
+.strategyStats strong {
+    display: block;
+    margin-top: 5px;
+    font-size: 15px;
+}
+
+.warning {
+    color: #ffd180;
+    font-size: 12px;
+    line-height: 1.6;
+    margin-top: 10px;
+}
+
+.muted { color: #aebfcd; font-size: 12px; }
+
 </style>
 </head>
 
 <body>
 
 <h2>GTI PRO V8 SMC AI</h2>
+
+<!-- LIVE CHART -->
 
 <div class="panel">
     <div class="sectionTitle">LIVE MARKET CHART</div>
@@ -143,12 +210,10 @@ th {
             <option value="5M">5 Minute</option>
             <option value="15M">15 Minute</option>
         </select>
-
         <button id="refreshButton">REFRESH CHART</button>
     </div>
 
     <div id="statusBox">Loading live chart...</div>
-
     <div id="chart"></div>
 
     <div id="markerInfo">
@@ -156,10 +221,14 @@ th {
     </div>
 </div>
 
+<!-- SMC -->
+
 <div class="panel">
     <div class="sectionTitle">SMART MONEY CONCEPTS (SMC)</div>
     <div id="smcInfo">SMC information will appear here.</div>
 </div>
+
+<!-- CASH SCANNER -->
 
 <div class="panel">
     <div class="sectionTitle">GTI PRO CASH SCANNER</div>
@@ -180,7 +249,6 @@ th {
     </div>
 
     <div id="scannerStatus">Ready to scan.</div>
-
     <div class="summary" id="scannerSummary"></div>
 
     <div class="tableWrap">
@@ -201,11 +269,88 @@ th {
                 </tr>
             </thead>
             <tbody id="scannerBody">
-                <tr>
-                    <td colspan="11">Press SCAN NOW to start scanning.</td>
-                </tr>
+                <tr><td colspan="11">Press SCAN NOW to start scanning.</td></tr>
             </tbody>
         </table>
+    </div>
+</div>
+
+<!-- OPTIONS SCANNER -->
+
+<div class="panel">
+    <div class="sectionTitle">GTI PRO LIVE OPTIONS SCANNER</div>
+
+    <div class="controls">
+        <button id="optionsScanButton">SCAN OPTIONS NOW</button>
+    </div>
+
+    <div id="optionsStatus">Ready to scan live options.</div>
+
+    <div class="metricGrid">
+        <div class="metric">
+            <small>UNDERLYING</small>
+            <strong id="optUnderlying">-</strong>
+        </div>
+        <div class="metric">
+            <small>SPOT PRICE</small>
+            <strong id="optSpot">-</strong>
+        </div>
+        <div class="metric">
+            <small>EXPIRY</small>
+            <strong id="optExpiry">-</strong>
+        </div>
+        <div class="metric">
+            <small>ATM STRIKE</small>
+            <strong id="optATM">-</strong>
+        </div>
+        <div class="metric">
+            <small>PCR</small>
+            <strong id="optPCR">-</strong>
+        </div>
+        <div class="metric">
+            <small>OPTIONS SIGNAL</small>
+            <strong id="optSignal" class="wait">WAIT</strong>
+        </div>
+        <div class="metric">
+            <small>CONFIDENCE</small>
+            <strong id="optConfidence">-</strong>
+        </div>
+    </div>
+
+    <h3 class="subTitle">OPTIONS GREEKS</h3>
+
+    <div class="tableWrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Type</th>
+                    <th>Delta</th>
+                    <th>Gamma</th>
+                    <th>Theta / Day</th>
+                    <th>Vega / 1%</th>
+                    <th>IV %</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="greeksBody">
+                <tr><td colspan="7">Run Options Scan.</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h3 class="subTitle">OPTIONS BUY SIGNAL DETAILS</h3>
+    <div id="optionsReasons" class="muted">No scan data yet.</div>
+
+    <h3 class="subTitle">OPTIONS SELLING STRATEGIES</h3>
+    <div id="sellingStrategies">
+        <div class="muted">Run Options Scan to calculate strategies.</div>
+    </div>
+
+    <div id="optionsWarnings" class="warning"></div>
+
+    <div class="warning">
+        No automatic orders are placed. All strategy calculations are theoretical.
+        Verify live quotes, lot size, margin, brokerage and risk before trading.
     </div>
 </div>
 
@@ -213,30 +358,79 @@ th {
 "use strict";
 
 // =====================================
+// COMMON HELPERS
+// =====================================
+
+function byId(id) {
+    return document.getElementById(id);
+}
+
+function getArray(value) {
+    return Array.isArray(value) ? value : [];
+}
+
+function validNumber(value) {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+}
+
+function formatPrice(value) {
+    const n = validNumber(value);
+    return n === null ? "-" : n.toFixed(2);
+}
+
+function formatMoney(value) {
+    const n = validNumber(value);
+    return n === null ? "-" :
+        "₹" + n.toLocaleString("en-IN", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+}
+
+function setText(id, value) {
+    byId(id).textContent =
+        value === null || value === undefined ? "-" : String(value);
+}
+
+function createCell(row, value, className) {
+    const cell = document.createElement("td");
+    cell.textContent =
+        value === null || value === undefined ? "-" : String(value);
+
+    if (className) cell.className = className;
+    row.appendChild(cell);
+}
+
+function safeNumber(value) {
+    const number = Number(value);
+    return Number.isFinite(number) ? number.toFixed(2) : "-";
+}
+
+// =====================================
 // CHART INITIALIZATION
 // =====================================
 
-const chartElement = document.getElementById("chart");
-const statusBox = document.getElementById("statusBox");
-const markerInfo = document.getElementById("markerInfo");
-const smcInfo = document.getElementById("smcInfo");
+const chartElement = byId("chart");
+const statusBox = byId("statusBox");
+const markerInfo = byId("markerInfo");
+const smcInfo = byId("smcInfo");
 
-const timeframeSelect = document.getElementById("timeframeSelect");
-const refreshButton = document.getElementById("refreshButton");
+const timeframeSelect = byId("timeframeSelect");
+const refreshButton = byId("refreshButton");
 
-const scannerStatus = document.getElementById("scannerStatus");
-const scannerSummary = document.getElementById("scannerSummary");
-const scannerBody = document.getElementById("scannerBody");
+const scannerStatus = byId("scannerStatus");
+const scannerSummary = byId("scannerSummary");
+const scannerBody = byId("scannerBody");
 
-const cashTimeframe = document.getElementById("cashTimeframe");
-const cashLimit = document.getElementById("cashLimit");
-const scanButton = document.getElementById("scanButton");
+const cashTimeframe = byId("cashTimeframe");
+const cashLimit = byId("cashLimit");
+const scanButton = byId("scanButton");
 
 let chart = null;
 let candleSeries = null;
 let ema20Series = null;
 let ema50Series = null;
-let currentCandles = [];
 
 function createChart() {
     if (!window.LightweightCharts) {
@@ -255,9 +449,7 @@ function createChart() {
             vertLines: { color: "#243442" },
             horzLines: { color: "#243442" }
         },
-        rightPriceScale: {
-            borderColor: "#526575"
-        },
+        rightPriceScale: { borderColor: "#526575" },
         timeScale: {
             borderColor: "#526575",
             timeVisible: true,
@@ -305,22 +497,18 @@ function createChart() {
 
     window.addEventListener("resize", function() {
         if (chart) {
-            chart.applyOptions({
-                width: chartElement.clientWidth
-            });
+            chart.applyOptions({ width: chartElement.clientWidth });
         }
     });
 
     return true;
 }
 
-// =====================================
-// HELPER FUNCTIONS
-// =====================================
-
 function toChartTime(value) {
     if (typeof value === "number") {
-        return Math.floor(value > 1000000000000 ? value / 1000 : value);
+        return Math.floor(
+            value > 1000000000000 ? value / 1000 : value
+        );
     }
 
     if (typeof value === "string") {
@@ -331,20 +519,6 @@ function toChartTime(value) {
     }
 
     return null;
-}
-
-function validNumber(value) {
-    const n = Number(value);
-    return Number.isFinite(n) ? n : null;
-}
-
-function formatPrice(value) {
-    const n = validNumber(value);
-    return n === null ? "-" : n.toFixed(2);
-}
-
-function getArray(value) {
-    return Array.isArray(value) ? value : [];
 }
 
 // =====================================
@@ -407,7 +581,6 @@ async function loadChart() {
     if (!chart && !createChart()) return;
 
     statusBox.textContent = "Loading Angel One live data...";
-
     refreshButton.disabled = true;
 
     try {
@@ -427,8 +600,6 @@ async function loadChart() {
         if (!Array.isArray(data.candles) || data.candles.length === 0) {
             throw new Error("No candle data received.");
         }
-
-        currentCandles = data.candles;
 
         const candles = data.candles.map(function(item) {
             return {
@@ -473,7 +644,6 @@ async function loadChart() {
         );
 
         showSMC(data);
-
         chart.timeScale().fitContent();
 
         const signal = data.signal || {};
@@ -492,26 +662,7 @@ async function loadChart() {
 }
 
 // =====================================
-// CASH SCANNER HELPERS
-// =====================================
-
-function createCell(row, value, className) {
-    const cell = document.createElement("td");
-    cell.textContent =
-        value === null || value === undefined ? "-" : String(value);
-
-    if (className) cell.className = className;
-
-    row.appendChild(cell);
-}
-
-function safeNumber(value) {
-    const number = Number(value);
-    return Number.isFinite(number) ? number.toFixed(2) : "-";
-}
-
-// =====================================
-// RUN CASH SCANNER
+// CASH SCANNER
 // =====================================
 
 async function runCashScanner() {
@@ -559,14 +710,12 @@ async function runCashScanner() {
             "Scan completed | " + (data.scanned || results.length) +
             " stocks scanned | Timeframe: " + timeframe;
 
-        const summaryItems = [
+        [
             "BUY: " + (data.buy_count || 0),
             "SELL: " + (data.sell_count || 0),
             "WAIT: " + (data.wait_count || 0),
             "Failed: " + (data.failed || 0)
-        ];
-
-        summaryItems.forEach(function(value) {
+        ].forEach(function(value) {
             const span = document.createElement("span");
             span.textContent = value;
             scannerSummary.appendChild(span);
@@ -574,11 +723,9 @@ async function runCashScanner() {
 
         results.forEach(function(item) {
             const row = document.createElement("tr");
-
             const signal = String(item.signal || "WAIT").toUpperCase();
 
             let signalClass = "wait";
-
             if (signal === "BUY") signalClass = "buy";
             if (signal === "SELL") signalClass = "sell";
 
@@ -621,20 +768,17 @@ async function runCashScanner() {
 }
 
 // =====================================
-// BUTTON EVENTS
+// OPTIONS GREEKS DISPLAY
 // =====================================
 
-refreshButton.addEventListener("click", loadChart);
-scanButton.addEventListener("click", runCashScanner);
+function renderGreeks(greeks) {
+    const body = byId("greeksBody");
+    body.replaceChildren();
 
-timeframeSelect.addEventListener("change", loadChart);
+    ["CE", "PE"].forEach(function(type) {
+        const item = greeks[type] || {};
+        const row = document.createElement("tr");
 
-// =====================================
-// START APPLICATION
-// =====================================
-
-loadChart();
-
-</script>
-</body>
-</html>
+        createCell(row, type);
+        createCell(row, formatPrice(item.delta));
+        createCell(row, formatPr
