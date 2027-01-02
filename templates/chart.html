@@ -271,4 +271,26 @@ function renderOptions(){
 }
 async function runOptions(start){
  if(optBusy||start===null)return;optBusy=true;$("optionsScanButton").disabled=true;$("optionsResumeButton").disabled=true;
- if(start===0){optNext=0;optScanned=0;optTotal=0;optCandidates=0;optResults=[];optErrors=[];render
+ if(start===0){optNext=0;optScanned=0;optTotal=0;optCandidates=0;optResults=[];optErrors=[];renderOptions()}
+ let batch=start;
+ try{
+  while(batch!==null){
+   set("optionsStatus","Scanning F&O/options batch "+(batch+1)+"...");
+   const d=await api("/api/scanner/options?batch="+batch),r=d.result||{};
+   optScanned+=Number(r.scanned_stocks||0);optTotal=Number(r.total_stocks||optTotal);optCandidates+=Number(r.candidate_count||0);
+   optResults.push(...arr(r.results));optErrors.push(...arr(r.errors),...arr(r.fo_errors));
+   const next=r.next_batch??null;if(next!==null&&Number(next)<=Number(batch))throw Error("Invalid next batch");
+   optNext=next;batch=next;renderOptions();
+  }
+  set("optionsStatus","Options scan completed. Scanned "+optScanned+" / "+optTotal+".");
+ }catch(e){optNext=batch;set("optionsStatus","Scan paused: "+e.message)}
+ finally{optBusy=false;$("optionsScanButton").disabled=false;$("optionsResumeButton").disabled=optNext===null}
+}
+$("optionsScanButton").addEventListener("click",()=>runOptions(0));
+$("optionsResumeButton").addEventListener("click",()=>runOptions(optNext));
+
+// INITIAL LOAD
+loadChart();
+</script>
+</body>
+</html>
