@@ -1,21 +1,29 @@
+
 import os
 import json
 import time
 import threading
+
 import requests
 import pandas as pd
 
-MASTER_URL = (
-https://margincalculator.angelone.in/
-    "OpenAPI_File/files/OpenAPIScripMaster.json"
-)
+
+MASTER_URLS = [
+    "https://margincalculator.angelone.in/OpenAPI_File/files/OpenAPIScripMaster.json",
+    "https://margincalculator.angelbroking.com/OpenAPI_File/files/OpenAPIScripMaster.json",
+]
 
 CACHE_FILE = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
-    "OpenAPIScripMaster.json"
+    "OpenAPIScripMaster.json",
 )
 
 CACHE_SECONDS = 86400
+
+REQUEST_HEADERS = {
+    "User-Agent": "Mozilla/5.0",
+    "Accept": "application/json,text/plain,*/*",
+}
 
 _master_cache = None
 _cache_time = 0
@@ -30,13 +38,32 @@ def validate_master(data):
         "exch_seg",
         "symbol",
         "token",
-        "instrumenttype"
+        "instrumenttype",
     }
 
-    if not required.issubset(data[0].keys()):
+    if not required.issubset(set(data[0].keys())):
         raise ValueError("Invalid master file columns")
 
     return pd.DataFrame(data)
+
+
+def save_backup(data):
+    temp_file = CACHE_FILE + ".tmp"
+
+    with open(temp_file, "w", encoding="utf-8") as f:
+        json.dump(data, f)
+
+    os.replace(temp_file, CACHE_FILE)
+
+
+def load_backup():
+    if not os.path.exists(CACHE_FILE):
+        return None
+
+    with open(CACHE_FILE, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    return validate_master(data)
 
 
 def download_master():
@@ -45,80 +72,66 @@ def download_master():
     with _lock:
         now = time.time()
 
-        # Use memory cache for 24 hours
         if (
             _master_cache is not None
             and now - _cache_time < CACHE_SECONDS
         ):
             return _master_cache.copy()
 
-        try:
-            response = requests.get(
-                MASTER_URL,
-                timeout=60
-            )
+        errors = []
 
-            response.raise_for_status()
-            data = response.json()
-
-            master = validate_master(data)
-
-            # Save successful download as backup
+        for url in MASTER_URLS:
             try:
-                temp_file = CACHE_FILE + ".tmp"
+                response = requests.get(
+                    url,
+                    headers=REQUEST_HEADERS,
+                    timeout=(15, 90),
+                )
 
-                with open(
-                    temp_file, "w", encoding="utf-8"
-                ) as f:
-                    json.dump(data, f)
+                response.raise_for_status()
 
-                os.replace(temp_file, CACHE_FILE)
+                data = response.json()
+                master = validate_master(data)
 
-            except OSError as e:
-                print("Master backup save error:", e)
+                try:
+                    save_backup(data)
+                    print("Instrument master backup saved")
+                except Exception as e:
+                    print("Backup save warning:", e)
 
-            _master_cache = master
-            _cache_time = now
+                _master_cache = master
+                _cache_time = time.time()
 
-            print("Angel master download SUCCESS")
+                print("Angel master download SUCCESS:", url)
 
-            return master.copy()
+                return master.copy()
+
+            except Exception as e:
+                errors.append(str(e))
+                print("Master URL failed:", url, e)
+
+        if _master_cache is not None:
+            print("Using memory backup")
+            return _master_cache.copy()
+
+        try:
+            backup = load_backup()
+
+            if backup is not None:
+                _master_cache = backup
+                _cache_time = time.time()
+
+                print("Using local master backup")
+
+                return backup.copy()
 
         except Exception as e:
-            print("Angel master download failed:", e)
+            print("Local backup error:", e)
 
-            # Use previous memory cache
-            if _master_cache is not None:
-                print("Using memory backup")
-                return _master_cache.copy()
-
-            # Use local backup file
-            if os.path.exists(CACHE_FILE):
-                try:
-                    with open(
-                        CACHE_FILE,
-                        "r",
-                        encoding="utf-8"
-                    ) as f:
-                        data = json.load(f)
-
-                    master = validate_master(data)
-
-                    _master_cache = master
-                    _cache_time = time.time()
-
-                    print("Using local master backup")
-
-                    return master.copy()
-
-                except Exception as backup_error:
-                    print("Backup error:", backup_error)
-
-            raise RuntimeError(
-                "Angel master unavailable and no valid "
-                "local backup exists. "
-                f"Original error: {e}"
-            )
+        raise RuntimeError(
+            "Angel master unavailable and no valid "
+            "local backup exists. Errors: " + " | ".join(errors)
+        )
 
 
 def get_cash_universe(master):
@@ -130,24 +143,24 @@ def get_cash_universe(master):
         raise ValueError("Cash master columns missing")
 
     exchange = (
-        df["exch_seg"]
-        .astype(str).str.upper().str.strip()
+        df["exch_seg"].astype(str).str.upper().str.strip()
     )
 
     symbol = (
-        df["symbol"]
-        .astype(str).str.upper().str.strip()
+        df["symbol"].astype(str).str.upper().str.strip()
     )
 
-    cash = df[
+    mask = (
         exchange.isin(["NSE", "NSE_CM", "NSECM"])
         & symbol.str.endswith("-EQ")
         & ~symbol.str.contains("NSETEST", regex=False)
-    ].copy()
+    )
 
-    cash["symbol"] = symbol.loc[cash.index]
+    cash = df.loc[mask, ["symbol", "token"]].copy()
 
-    cash = cash[["symbol", "token"]]
+    cash["symbol"] = (
+        cash["symbol"].astype(str).str.upper().str.strip()
+    )
 
     cash = cash.drop_duplicates(subset=["symbol"])
 
@@ -160,39 +173,42 @@ def get_fo_universe(master):
     df = master.copy()
 
     required = [
-        "exch_seg", "symbol",
-        "token", "instrumenttype"
+        "exch_seg",
+        "symbol",
+        "token",
+        "instrumenttype",
     ]
 
     if not all(c in df.columns for c in required):
-        raise ValueError("Futures columns missing")
+        raise ValueError("Futures master columns missing")
 
     exchange = (
-        df["exch_seg"]
-        .astype(str).str.upper().str.strip()
+        df["exch_seg"].astype(str).str.upper().str.strip()
     )
 
     instrument = (
-        df["instrumenttype"]
-        .astype(str).str.upper().str.strip()
+        df["instrumenttype"].astype(str).str.upper().str.strip()
     )
 
     symbol = (
-        df["symbol"]
-        .astype(str).str.upper().str.strip()
+        df["symbol"].astype(str).str.upper().str.strip()
     )
 
-    fo = df[
+    mask = (
         exchange.isin(["NFO", "NFO_FO", "NFOFO"])
         & instrument.isin(["FUTSTK", "FUTIDX"])
         & ~symbol.str.contains("NSETEST|NFO_TEST")
+    )
+
+    futures = df.loc[
+        mask, ["symbol", "token", "instrumenttype"]
     ].copy()
 
-    fo = fo[["symbol", "token", "instrumenttype"]]
+    futures = futures.drop_duplicates(
+        subset=["symbol", "token"]
+    )
 
-    fo = fo.drop_duplicates(subset=["symbol", "token"])
-
-    return fo.sort_values(
+    return futures.sort_values(
         "symbol"
     ).reset_index(drop=True)
 
@@ -201,53 +217,60 @@ def get_options_universe(master):
     df = master.copy()
 
     required = [
-        "exch_seg", "symbol", "token",
-        "instrumenttype", "expiry", "strike"
+        "exch_seg",
+        "symbol",
+        "token",
+        "instrumenttype",
+        "expiry",
+        "strike",
     ]
 
     if not all(c in df.columns for c in required):
-        raise ValueError("Options columns missing")
+        raise ValueError("Options master columns missing")
 
     exchange = (
-        df["exch_seg"]
-        .astype(str).str.upper().str.strip()
+        df["exch_seg"].astype(str).str.upper().str.strip()
     )
 
     instrument = (
-        df["instrumenttype"]
-        .astype(str).str.upper().str.strip()
+        df["instrumenttype"].astype(str).str.upper().str.strip()
     )
 
     symbol = (
-        df["symbol"]
-        .astype(str).str.upper().str.strip()
+        df["symbol"].astype(str).str.upper().str.strip()
     )
 
-    options = df[
+    mask = (
         exchange.isin(["NFO", "NFO_FO", "NFOFO"])
         & instrument.isin(["OPTSTK", "OPTIDX"])
         & symbol.str.endswith(("CE", "PE"))
         & ~symbol.str.contains("NSETEST|NFO_TEST")
-    ].copy()
-
-    options["option_type"] = (
-        symbol.loc[options.index].str[-2:]
     )
+
+    options = df.loc[mask].copy()
+
+    options["symbol"] = symbol.loc[options.index]
+
+    options["option_type"] = options["symbol"].str[-2:]
 
     options["lot_size"] = float("nan")
 
     for column in [
-        "lotsize", "lot_size",
-        "lotSize", "market_lot"
+        "lotsize",
+        "lot_size",
+        "lotSize",
+        "market_lot",
     ]:
         if column in options.columns:
             options["lot_size"] = pd.to_numeric(
-                options[column], errors="coerce"
+                options[column],
+                errors="coerce",
             )
             break
 
     options["strike"] = pd.to_numeric(
-        options["strike"], errors="coerce"
+        options["strike"],
+        errors="coerce",
     )
 
     options = options.dropna(
@@ -267,16 +290,16 @@ def get_universe():
     master = download_master()
 
     cash = get_cash_universe(master)
-    fo = get_fo_universe(master)
+    futures = get_fo_universe(master)
     options = get_options_universe(master)
 
     return {
         "cash": cash,
-        "fo": fo,
+        "fo": futures,
         "options": options,
         "cash_count": len(cash),
-        "fo_count": len(fo),
-        "options_count": len(options)
+        "fo_count": len(futures),
+        "options_count": len(options),
     }
 
 
@@ -284,6 +307,7 @@ if __name__ == "__main__":
     universe = get_universe()
 
     print("GTI PRO V8 UNIVERSE TEST")
+
     print("Cash stocks:", universe["cash_count"])
     print("Futures:", universe["fo_count"])
     print("Options:", universe["options_count"])
