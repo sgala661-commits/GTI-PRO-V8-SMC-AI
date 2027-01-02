@@ -6,7 +6,7 @@ import requests
 import pandas as pd
 
 MASTER_URL = (
-    "https://margincalculator.angelone.in/"
+    "https://margincalculator.angelbroking.com/"
     "OpenAPI_File/files/OpenAPIScripMaster.json"
 )
 
