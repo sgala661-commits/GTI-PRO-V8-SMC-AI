@@ -1,82 +1,97 @@
 from flask import Blueprint, jsonify, request
-from universe import get_universe
-import time
+from market_data import create_client
 import threading
+import time
 
 stock_search = Blueprint("stock_search", __name__)
 
-_cache = []
-_cache_time = 0
+_cache = {}
 _lock = threading.Lock()
 CACHE_SECONDS = 3600
 
 
-def get_stock_list():
-    global _cache, _cache_time
-
-    with _lock:
-        if _cache and time.monotonic() - _cache_time < CACHE_SECONDS:
-            return _cache
-
-        universe = get_universe()
-        cash = universe["cash"]
-
-        stocks = []
-
-        for _, row in cash.iterrows():
-            symbol = str(row["symbol"]).upper().strip()
-            token = str(row["token"]).strip()
-
-            if symbol and token.isdigit():
-                stocks.append({
-                    "symbol": symbol,
-                    "token": token
-                })
-
-        _cache = stocks
-        _cache_time = time.monotonic()
-
-        return _cache
-
-
 @stock_search.route("/api/stock-search")
 def search_stocks():
-    try:
-        query = request.args.get(
-            "q", ""
-        ).upper().strip()
+    query = request.args.get("q", "").upper().strip()
 
-        if not query:
-            return jsonify({
-                "status": "success",
-                "results": []
-            })
-
-        stocks = get_stock_list()
-
-        exact = []
-        starts = []
-        contains = []
-
-        for stock in stocks:
-            symbol = stock["symbol"]
-            name = symbol.removesuffix("-EQ")
-
-            if name == query:
-                exact.append(stock)
-
-            elif name.startswith(query):
-                starts.append(stock)
-
-            elif query in name:
-                contains.append(stock)
-
-        results = (exact + starts + contains)[:30]
-
+    if not query:
         return jsonify({
             "status": "success",
-            "results": results
+            "results": []
         })
+
+    query = query.removesuffix("-EQ").strip()
+
+    if len(query) < 2 or len(query) > 60:
+        return jsonify({
+            "status": "success",
+            "results": []
+        })
+
+    try:
+        with _lock:
+            cached = _cache.get(query)
+
+            if cached and time.monotonic() - cached[0] < CACHE_SECONDS:
+                return jsonify({
+                    "status": "success",
+                    "results": cached[1]
+                })
+
+            client = create_client()
+
+            response = client.searchScrip(
+                exchange="NSE",
+                searchscrip=query
+            )
+
+            if not isinstance(response, dict):
+                raise RuntimeError("Invalid Angel search response")
+
+            if not response.get("status"):
+                raise RuntimeError("Angel search API failed")
+
+            exact = []
+            starts = []
+            contains = []
+
+            for item in response.get("data") or []:
+                symbol = str(
+                    item.get("tradingsymbol", "")
+                ).upper().strip()
+
+                token = str(
+                    item.get("symboltoken", "")
+                ).strip()
+
+                if not symbol.endswith("-EQ"):
+                    continue
+
+                if not token.isdigit():
+                    continue
+
+                stock = {
+                    "symbol": symbol,
+                    "token": token
+                }
+
+                name = symbol.removesuffix("-EQ")
+
+                if name == query:
+                    exact.append(stock)
+                elif name.startswith(query):
+                    starts.append(stock)
+                elif query in name:
+                    contains.append(stock)
+
+            results = (exact + starts + contains)[:30]
+
+            _cache[query] = (time.monotonic(), results)
+
+            return jsonify({
+                "status": "success",
+                "results": results
+            })
 
     except Exception as error:
         return jsonify({
